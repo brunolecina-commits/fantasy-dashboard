@@ -19,6 +19,23 @@ export function seat(list) {
   return at;
 }
 
+const MARGIN = 3; // never suggest dropping someone more than this many points a game better than the player coming in
+
+// A player on IR who is no longer listed as out blocks every add and trade. Find the best way to activate each one.
+export function activate(ctx) {
+  const { plays, val, aw, bestSum, isC, from, weekEnd, canToday, today, rosterMax, centerMax } = ctx;
+  let mine = ctx.mine; const steps = [];
+  const sum = l => { let t = 0; for (let d = from; d <= weekEnd + 7; d++) if (d !== today || canToday) t += bestSum(l.filter(p => aw(p) > 0 && plays(p.nba_team, d)).map(p => ({ positions: p.positions, v: val(p) * aw(p) }))); return t; };
+  ctx.mine.filter(p => p.slot === 'IR' && p.status !== 'OUT').sort((a, b) => val(b) - val(a)).forEach(b => {
+    const act = { ...b, slot: 'BE', keep: true }, others = mine.filter(p => p.player_id !== b.player_id), active = others.filter(p => p.slot !== 'IR'), full = active.length >= rosterMax, was = sum(mine), nC = active.filter(isC).length + (isC(b) ? 1 : 0);
+    const opts = (full ? active.filter(x => !x.keep && val(x) <= val(b) + MARGIN) : [null]).filter(x => nC - (x && isC(x) ? 1 : 0) <= centerMax)
+      .map(x => { const l = others.filter(p => p !== x).concat(act); return { x, l, gain: sum(l) - was }; }).sort((p, q) => q.gain - p.gain);
+    if (!opts.length) { steps.push({ player: b, drop: null, gain: 0, stuck: true }); return; }
+    mine = opts[0].l; steps.push({ player: b, drop: opts[0].x, gain: opts[0].gain });
+  });
+  return { mine, steps };
+}
+
 // Best add/drop pairs from now to the end of next week. ctx: { mine, free, plays, val, aw, bestSum, isC, from, weekEnd, canToday, today, rosterMax, centerMax }
 export function bestSwaps(ctx) {
   const { mine, free, plays, val, aw, bestSum, isC, from, weekEnd, canToday, today, rosterMax, centerMax } = ctx;
@@ -26,10 +43,10 @@ export function bestSwaps(ctx) {
   const it = p => ({ positions: p.positions, v: val(p) * aw(p) }), active = mine.filter(p => p.slot !== 'IR'), room = active.length < rosterMax;
   const sum = (list, d) => bestSum(list.filter(p => aw(p) > 0 && plays(p.nba_team, d)).map(it));
   const base = new Map(days.map(d => [d, sum(mine, d)])), nC = active.filter(isC).length;
-  const drops = active.filter(p => p.status !== 'OUT');
+  const drops = active.filter(p => p.status !== 'OUT' && !p.keep); // keep = just brought off IR
   return free.filter(p => p.status !== 'OUT').map(a => {
     let best = null;
-    (room ? [null] : drops.filter(x => val(x) <= val(a) + 1)).forEach(x => { // never give up a clearly better player for a short-term gain
+    (room ? [null] : drops.filter(x => val(x) <= val(a) + MARGIN)).forEach(x => {
       if (nC - (x && isC(x) ? 1 : 0) + (isC(a) ? 1 : 0) > centerMax) return;
       let now = 0, next = 0; const after = mine.filter(p => p !== x).concat(a), without = x ? mine.filter(p => p !== x) : mine;
       days.forEach(d => { const late = d === today && (!canToday || a.fantasy_team === 'Waivers'); const g = sum(late ? without : after, d) - base.get(d); if (d <= weekEnd) now += g; else next += g; });
@@ -103,7 +120,8 @@ export default function (env) {
     const c = txt('div', null, 'fx-today-add'); host.append(c); c.append(txt('h3', 'Best add/drop right now', 'fx-ct'));
     if (left <= 0) { c.append(txt('p', 'You have used all ' + limits.adds + ' adds this week. They reset Monday.', 'fx-note')); return; }
     const key = m.pulled_at + '|' + locked;
-    if (cache.key !== key) { cache.key = key; cache.swaps = bestSwaps({ mine, free: rows('player_pool').filter(p => !p.team_id), plays, val, aw, bestSum: lineupSum, isC, from: locked ? m.today_day + 1 : m.today_day, weekEnd: m.week_end_day, canToday: !locked, today: m.today_day, rosterMax: limits.roster, centerMax: limits.centers }); }
+    if (cache.key !== key) { cache.key = key; const ctx = { mine, free: rows('player_pool').filter(p => !p.team_id), plays, val, aw, bestSum: lineupSum, isC, from: locked ? m.today_day + 1 : m.today_day, weekEnd: m.week_end_day, canToday: !locked, today: m.today_day, rosterMax: limits.roster, centerMax: limits.centers }; cache.act = activate(ctx); cache.swaps = bestSwaps({ ...ctx, mine: cache.act.mine }); }
+    cache.act.steps.forEach(s => c.append(txt('p', 'First: ' + s.player.player + ' is on IR but no longer listed as out, so ESPN blocks your adds. ' + (s.stuck ? 'Move him off IR or drop him.' : 'Move him off IR' + (s.drop ? ' and drop ' + s.drop.player + ' to make room' : '') + ' (' + (s.gain >= 0 ? '+' : '−') + Math.abs(Math.round(s.gain)) + ' through next week, no add used). The swaps below assume you did that.'), 'fx-warn-line')));
     const list = cache.swaps.slice(0, 6), sg = v => (Math.round(v) > 0 ? '+' : Math.round(v) < 0 ? '−' : '') + Math.abs(Math.round(v));
     if (!list.length) { c.append(txt('p', 'No free agent in the top 60 improves your lineup through next week. Keep the add.', 'fx-note')); return; }
     const { table, tbody } = makeTable([['player', 'Add'], ['drop', 'Drop'], ['tot', 'Total', 'num'], ['now', 'This week', 'num'], ['next', 'Next week', 'num'], ['exp', 'Expected', 'num']]); table.classList.add('fx-click');
