@@ -19,13 +19,15 @@ export function seat(list) {
   return at;
 }
 
-const MARGIN = 3; // never suggest dropping someone more than this many points a game better than the player coming in
+const MARGIN = 1.5; // never suggest dropping someone more than this many points a game better than the player coming in
+const DTD_DAYS = 4; // a day-to-day player is discounted for this many days, then counted in full
+const weigh = (p, d, today, aw) => (p.status === 'DTD' && p.slot !== 'IR' && d > today + DTD_DAYS ? 1 : aw(p));
 
 // A player on IR who is no longer listed as out blocks every add and trade. Find the best way to activate each one.
 export function activate(ctx) {
   const { plays, val, aw, bestSum, isC, from, weekEnd, canToday, today, rosterMax, centerMax } = ctx;
   let mine = ctx.mine; const steps = [];
-  const sum = l => { let t = 0; for (let d = from; d <= weekEnd + 7; d++) if (d !== today || canToday) t += bestSum(l.filter(p => aw(p) > 0 && plays(p.nba_team, d)).map(p => ({ positions: p.positions, v: val(p) * aw(p) }))); return t; };
+  const sum = l => { let t = 0; for (let d = from; d <= weekEnd + 7; d++) if (d !== today || canToday) t += bestSum(l.filter(p => aw(p) > 0 && plays(p.nba_team, d)).map(p => ({ positions: p.positions, v: val(p) * weigh(p, d, today, aw) }))); return t; };
   ctx.mine.filter(p => p.slot === 'IR' && p.status !== 'OUT').sort((a, b) => val(b) - val(a)).forEach(b => {
     const act = { ...b, slot: 'BE', keep: true }, others = mine.filter(p => p.player_id !== b.player_id), active = others.filter(p => p.slot !== 'IR'), full = active.length >= rosterMax, was = sum(mine), nC = active.filter(isC).length + (isC(b) ? 1 : 0);
     const opts = (full ? active.filter(x => !x.keep && val(x) <= val(b) + MARGIN) : [null]).filter(x => nC - (x && isC(x) ? 1 : 0) <= centerMax)
@@ -40,8 +42,8 @@ export function activate(ctx) {
 export function bestSwaps(ctx) {
   const { mine, free, plays, val, aw, bestSum, isC, from, weekEnd, canToday, today, rosterMax, centerMax } = ctx;
   const days = []; for (let d = from; d <= weekEnd + 7; d++) days.push(d);
-  const it = p => ({ positions: p.positions, v: val(p) * aw(p) }), active = mine.filter(p => p.slot !== 'IR'), room = active.length < rosterMax;
-  const sum = (list, d) => bestSum(list.filter(p => aw(p) > 0 && plays(p.nba_team, d)).map(it));
+  const it = d => p => ({ positions: p.positions, v: val(p) * weigh(p, d, today, aw) }), active = mine.filter(p => p.slot !== 'IR'), room = active.length < rosterMax;
+  const sum = (list, d) => bestSum(list.filter(p => aw(p) > 0 && plays(p.nba_team, d)).map(it(d)));
   const base = new Map(days.map(d => [d, sum(mine, d)])), nC = active.filter(isC).length;
   const drops = active.filter(p => p.status !== 'OUT' && !p.keep); // keep = just brought off IR
   return free.filter(p => p.status !== 'OUT').map(a => {

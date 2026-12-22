@@ -99,6 +99,13 @@ for (const t of L.teams) for (const e of t.roster.entries) if (e.playerPoolEntry
 const pool = [...await kq(["ONTEAM"], 200), ...await kq(["FREEAGENT", "WAIVERS"], 250)].map(e => { const p = e.player; if (p.defaultPositionId === 5) centers.add(p.id); const s = k => (p.stats || []).find(x => x.id === k); const a = s("00" + SEASON), pr = s("10" + SEASON); const av = a?.averageStats || {};
   const g = (p.stats || []).filter(x => x.statSplitTypeId === 5 && x.seasonId === SEASON && x.statSourceId === 0).sort((x, y) => x.scoringPeriodId - y.scoringPeriodId).map(x => x.scoringPeriodId + ":" + Math.round(x.appliedTotal || 0) + ":" + Math.round(x.stats?.["40"] || 0)).join("|");
   return [p.id, p.fullName, e.onTeamId || 0, e.status === "ONTEAM" ? "" : e.status === "WAIVERS" ? "W" : "FA", pro[p.proTeamId] || "FA", p.eligibleSlots.filter(x => x <= 4).map(x => eligN[x]).join(","), p.injuryStatus === "ACTIVE" || !p.injuryStatus ? "" : p.injuryStatus === "DAY_TO_DAY" ? "DTD" : p.injuryStatus, r1(p.ownership?.percentOwned), e.ratings?.["0"]?.totalRanking || 0, a?.stats?.["42"] || 0, Math.round(a?.appliedTotal || 0), r1(a?.appliedAverage), r1(pr?.appliedAverage), Math.round(pr?.appliedTotal || 0), [0, 6, 3, 2, 1, 17, 11, 40].map(k => r1(av[k])).concat([r1((av[19] || 0) * 100)]).join(","), g, [0, 6, 3, 2, 1, 17, 11, 40].map(k => r1((pr?.averageStats || {})[k])).join(",")]; });
+// full game logs for every player in the advice scorecard, whoever owns him now: [day, points, minutes]
+const adv = existsSync("history/advice.json") ? JSON.parse(readFileSync("history/advice.json", "utf8")) : [], pk0 = existsSync("history/picks.json") ? JSON.parse(readFileSync("history/picks.json", "utf8")) : { picks: [] };
+const trackIds = [...new Set([...adv, ...pk0.picks].flatMap(e => [...e.get, ...e.give].map(x => x[0])))], tracked = {};
+for (let i = 0; i < trackIds.length; i += 40) {
+  const r = await j(`${base}?view=kona_player_info&scoringPeriodId=${sp}`, { "x-fantasy-filter": JSON.stringify({ players: { filterIds: { value: trackIds.slice(i, i + 40) }, limit: 40, filterStatsForTopScoringPeriodIds: { value: 170, additionalValue: ["00" + SEASON] } } }) });
+  (r.players || []).forEach(e => { const p = e.player; tracked[p.id] = (p.stats || []).filter(x => x.statSplitTypeId === 5 && x.seasonId === SEASON && x.statSourceId === 0).map(x => [x.scoringPeriodId, Math.round(x.appliedTotal || 0), Math.round(x.stats?.["40"] || 0)]).sort((a, b) => a[0] - b[0]); });
+}
 let fa = 0;
 const poolKept = pool.filter(r => { if (r[2]) return true; if (fa++ < 60 || r[7] >= 5) return true;
   const g = r[15].split("|").filter(Boolean).map(x => x.split(":").map(Number)).filter(x => x[2] > 0), l3 = g.slice(-3);
@@ -106,7 +113,7 @@ const poolKept = pool.filter(r => { if (r[2]) return true; if (fa++ < 60 || r[7]
 process.stdout.write(JSON.stringify({ lg: L.settings.name, sp, mp, reg: L.settings.scheduleSettings.matchupPeriodCount, po: L.settings.scheduleSettings.playoffTeamCount, at: Date.now(),
   teams: L.teams.map(t => [t.id, (t.name || "").trim(), t.abbrev, t.record.overall.wins, t.record.overall.losses, t.record.overall.pointsFor]),
   sched: L.schedule.map(m => [m.matchupPeriodId, m.home?.teamId, m.away?.teamId, m.home?.totalPointsLive ?? m.home?.totalPoints, m.away?.totalPointsLive ?? m.away?.totalPoints]),
-  daily, tips, nbaDays, centers: [...centers],
+  daily, tracked, tips, nbaDays, centers: [...centers],
   pl: Object.entries(players).map(([id, p]) => [+id, p.n, p.t, p.slot, p.el, p.pro, p.inj === "ACTIVE" ? "" : p.inj === "DAY_TO_DAY" ? "DTD" : p.inj, p.avg, p.gp, p.pavg, Object.entries(p.g).filter(([d, g]) => g[0] !== 0 || g[1] !== "IR").map(([d, g]) => d + ":" + g[0] + ":" + g[1] + ":" + g[2]).join("|")]),
   games, act, names: extra, pool: poolKept, tproj, pog, miss: Object.values(miss).map(v => [v[0], v[1], v[2], Math.round(v[3])]), cache,
   ex: Object.entries(ex).map(([id, p]) => [+id, p.n, p.pro, p.el, p.pavg, Object.entries(p.g).filter(([d, g]) => g[0] !== 0 || g[1] !== "IR").map(([d, g]) => d + ":" + g[0] + ":" + g[1] + ":" + g[2]).join("|")]) }));

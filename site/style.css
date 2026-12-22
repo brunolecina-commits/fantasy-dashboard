@@ -348,3 +348,10 @@ details.fx-injgrp > .fx-cards { margin: 4px 0 0; }
 .fx-verdict .up { color: var(--color-ok); } .fx-verdict .down { color: var(--color-bad); }
 .fx-tr-players { margin: var(--gap-md) 0; }
 .fx-warn-line select { margin: 0 2px; font-size: var(--fs-body); color: var(--color-fg); background: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: 6px; padding: 2px 6px; max-width: 100%; }
+
+/* scorecard */
+.fx-sc-side { display: inline-flex; flex-direction: column; gap: 4px; line-height: 1.25; }
+.fx-sc-side small, .fx-sc-call small { display: block; font-size: 11px; color: var(--color-fg-muted); font-weight: 400; }
+.fx-sc-call small { white-space: normal; max-width: 13rem; }
+#sc-list td, #sc-picks td { vertical-align: top; }
+#sc-list .fx-res, #sc-picks .fx-res, #sc-weeks .fx-res { white-space: nowrap; }

@@ -37,6 +37,7 @@
     <button class="fx-tab" role="tab" data-tab="moves">Transactions</button>
     <button class="fx-tab" role="tab" data-tab="trends">Trends</button>
     <button class="fx-tab" role="tab" data-tab="advanced">Advanced stats</button>
+    <button class="fx-tab" role="tab" data-tab="score">Scorecard</button>
   </nav>
 
   <!-- ================= MY TEAM ================= -->
@@ -256,6 +257,21 @@
   <section class="fx-page" id="advanced" hidden>
     <p class="fx-intro">How the season has gone across the league: luck, scoring patterns, roster building and player form. Finished weeks only unless a chart says otherwise. Tap or hover any dot, bar or cell for details. Playoff odds are on the Standings tab.</p>
     <div id="adv"></div>
+  </section>
+
+  <!-- ================= SCORECARD ================= -->
+  <section class="fx-page" id="score" hidden>
+    <p class="fx-intro">Is Claude's advice worth following? Every clear call, checked against what the players actually scored afterwards.</p>
+    <div class="fx-card fx-wide" id="sc-head"></div>
+    <h2 class="fx-sec" id="sc-list-h">Claude's calls</h2>
+    <div class="fx-card fx-wide">
+      <p class="fx-note">Points each side scored from the day the advice took effect, missed games included. When one side has fewer players, each open spot is credited with a typical free agent (85 points a week). "Right" means the advice was worth 10+ points a week. Trades are followed all season, pickups for four weeks unless the advice was for a shorter time. This compares the players only: it doesn't know who would have fit in your lineup, or whether the other manager would have said yes. November is mostly missing because those chats can't be read back, and several December trades involve the same players, so they rise and fall together.</p>
+      <div id="sc-list"></div>
+    </div>
+    <h2 class="fx-sec" id="sc-picks-h">The site's own top pickup</h2>
+    <div class="fx-card fx-wide"><p class="fx-note">The best add/drop from the Today panel, saved automatically once a day so it can't be changed later. Each is followed through the end of the next week.</p><div id="sc-picks"></div></div>
+    <h2 class="fx-sec" id="sc-weeks-h">Matchup forecasts</h2>
+    <div class="fx-card fx-wide" id="sc-weeks"></div>
   </section>
 </div>
 <script src="d3.min.js"></script>

@@ -1,7 +1,8 @@
 // Reads the built data files, writes derived.json (projections, odds, luck) and keeps the daily history.
 // Usage: node analyze.mjs site/data history
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
-import { bestLineup, expected, availability, avgOf, median, phi } from "./site/lib.js";
+import { activate, bestSwaps } from "./site/today.js";
+import { ROSTER_MAX, CENTER_MAX, ADD_LIMIT, bestLineup, expected, availability, avgOf, median, phi } from "./site/lib.js";
 
 const [dataDir, histDir, rawPath] = [process.argv[2], process.argv[3], process.argv[4]];
 const load = n => JSON.parse(readFileSync(`${dataDir}/${n}.json`, "utf8"));
@@ -127,6 +128,23 @@ if (!hist.days.some(d => d.date === meta.today)) {
   console.log("history: added", meta.today);
 }
 writeFileSync(`${dataDir}/history.json`, JSON.stringify(hist));
+// scorecard: the site's own top add/drop once a day, its Monday forecasts, and the games behind every call
+const pp = `${histDir}/picks.json`, pk = existsSync(pp) ? JSON.parse(readFileSync(pp, "utf8")) : { days: [], picks: [], weeks: {} };
+if (!pk.days.includes(meta.today)) {
+  pk.days = pk.days.concat(meta.today).slice(-30);
+  if (meta.today_day === meta.week_start_day) pk.weeks[meta.week] = Object.fromEntries(derived.teams.map(t => [t.team_id, [t.proj_final, t.win_prob]]));
+  const me = meta.my_team_id, mine = players.filter(p => p.team_id === me), isC = p => p.center ?? p.positions.split(",").includes("C"), val = p => ev[p.player_id]?.ev ?? 0;
+  const ctx = { mine, free: pool.filter(p => !p.team_id && p.status !== "OUT").sort((a, b) => val(b) - val(a)).slice(0, 80), plays: (n, d) => !!playsOn[d]?.has(n), val, aw: nowW, isC, bestSum: l => bestLineup(l.map(p => ({ pos: p.positions.split(","), v: p.v }))).total,
+    from: meta.today_day, weekEnd: meta.week_end_day, canToday: true, today: meta.today_day, rosterMax: ROSTER_MAX, centerMax: CENTER_MAX };
+  const top = adds[me] < ADD_LIMIT ? bestSwaps({ ...ctx, mine: activate(ctx).mine })[0] : null;
+  if (top && !pk.picks.some(e => e.to >= meta.today_day && e.get[0][0] === top.add.player_id)) // same pick on later days counts once
+    pk.picks.push({ date: meta.today, from: meta.today_day + (top.add.fantasy_team === "Waivers" ? 1 : 0), to: meta.week_end_day + 7, type: "add", stance: "do", get: [[top.add.player_id, top.add.player]], give: top.drop ? [[top.drop.player_id, top.drop.player]] : [], exp: Math.round(top.now + top.next) });
+  writeFileSync(pp, JSON.stringify(pk));
+}
+const advice = existsSync(`${histDir}/advice.json`) ? JSON.parse(readFileSync(`${histDir}/advice.json`, "utf8")) : [];
+const tracked = rawPath && existsSync(rawPath) ? JSON.parse(readFileSync(rawPath, "utf8")).tracked || {} : {};
+[...advice, ...pk.picks].forEach(e => [...e.get, ...e.give].forEach(([id]) => { if (!tracked[id] && gamesBy[id]) tracked[id] = gamesBy[id].map(g => [g.day, g.fpts, g.min]); }));
+writeFileSync(`${dataDir}/scorecard.json`, JSON.stringify({ advice, picks: pk.picks, weeks: pk.weeks, games: tracked }));
 // injury changes for rostered players: last known status plus a log of the past week
 const sp = `${histDir}/status.json`, nowMs = new Date(meta.pulled_at).getTime();
 const st = existsSync(sp) ? JSON.parse(readFileSync(sp, "utf8")) : { since: nowMs, last: {}, log: [] };

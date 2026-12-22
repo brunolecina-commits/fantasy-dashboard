@@ -21,7 +21,7 @@ function bestLineup(list) { // items need .positions ("PG,SG") and .v; returns t
 const lineupSum = list => d3.sum(bestLineup(list), p => p.v);
 
 // ---------- data & state ----------
-const FILES = ['meta', 'teams', 'matchups', 'daily', 'players', 'game_log', 'nba_schedule', 'activity', 'player_pool', 'player_games', 'derived', 'history', 'status', 'nba_days'];
+const FILES = ['meta', 'teams', 'matchups', 'daily', 'players', 'game_log', 'nba_schedule', 'activity', 'player_pool', 'player_games', 'derived', 'history', 'status', 'nba_days', 'scorecard'];
 let RAW = {}, DATA = {}, DER = { teams: [], ev: {} }, HIST = { days: [], owned: {} };
 let EVM = new Map(), DM = new Map(), PINFO_M = new Map(), GAMES = new Set(), RISE = new Map(), SEASON_G = new Set();
 const PARAMS = {};
@@ -294,7 +294,7 @@ function teamDot(id) { const i = document.createElement('i'); i.className = 'fx-
 function teamCell(name, id, cls) { const td = txt('td', null, 'fx-tc' + (cls ? ' ' + cls : '')); td.append(teamDot(id), txt('span', name)); return td; }
 
 // ---------- tabs ----------
-const TABS = ['me', 'week', 'stream', 'trade', 'standings', 'teams', 'players', 'moves', 'trends', 'advanced'];
+const TABS = ['me', 'week', 'stream', 'trade', 'standings', 'teams', 'players', 'moves', 'trends', 'advanced', 'score'];
 let INLINE = null; // open in-place player detail: { pid, scope }
 let tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'me';
 function showTab(t) {
@@ -905,6 +905,9 @@ const hasSeason = () => Object.keys(RAW.nba_days || {}).length > 0;
 const drawTrade = makeTrade({ d3, $, rows, meta, MY, P, setParams, draw: () => draw(), txt, makeTable, nameCell, teamCell, teamName, avatar, val, aw, isC, lineupSum, plays, hasSeason, tipOf, gamesOf, lastGames, irAlert, openPlayer, r1, tone,
   seasonPlays: (nba, d) => SEASON_G.has(nba + '|' + d) || GAMES.has(nba + '|' + d), limits: { roster: ROSTER_MAX, centers: CENTER_MAX } });
 
+const { default: makeScorecard } = await import('./scorecard.js' + new URL(import.meta.url).search);
+const drawScorecard = makeScorecard({ $, meta, rows, teamName, teamCell, txt, tile, makeTable, data: () => RAW.scorecard });
+
 // ---------- STANDINGS ----------
 $('#luck-week').addEventListener('change', () => setParams({ luck: Number($('#luck-week').value) }));
 function drawStandings() {
@@ -1115,7 +1118,7 @@ function draw() {
   const scrollY = window.scrollY;
   GBY = null;
   if (tab !== 'me' && tab !== 'teams') closeBig();
-  ({ me: drawMe, week: drawWeek, stream: drawStream, trade: drawTrade, standings: drawStandings, teams: drawTeams, players: drawPlayers, moves: drawMoves, trends: drawTrends, advanced: drawAdvanced })[tab]();
+  ({ me: drawMe, week: drawWeek, stream: drawStream, trade: drawTrade, standings: drawStandings, teams: drawTeams, players: drawPlayers, moves: drawMoves, trends: drawTrends, advanced: drawAdvanced, score: drawScorecard })[tab]();
   applyRosterView(); applySorts(); reopenInline();
   window.scrollTo(0, scrollY);
 }
