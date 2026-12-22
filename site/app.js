@@ -294,21 +294,31 @@ function teamDot(id) { const i = document.createElement('i'); i.className = 'fx-
 function teamCell(name, id, cls) { const td = txt('td', null, 'fx-tc' + (cls ? ' ' + cls : '')); td.append(teamDot(id), txt('span', name)); return td; }
 
 // ---------- tabs ----------
-const TABS = ['me', 'week', 'stream', 'trade', 'standings', 'teams', 'players', 'moves', 'trends', 'advanced', 'score'];
+// Six sections; some hold several pages, shown as a second row of buttons.
+const NAV = [['Today', [['today', 'Today']]], ['My team', [['me', 'My team']]], ['Moves', [['stream', 'Pickups'], ['trade', 'Trade machine'], ['moves', 'All moves']]],
+  ['League', [['week', 'This week'], ['standings', 'Standings'], ['teams', 'Teams']]], ['Players', [['players', 'Players']]], ['Stats', [['advanced', 'League stats'], ['score', 'Scorecard']]]];
+const TABS = NAV.flatMap(([, ps]) => ps.map(p => p[0])), LAST = {};
 let INLINE = null; // open in-place player detail: { pid, scope }
-let tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'me';
+const fromHash = () => { const h = location.hash.slice(1).replace(/^trends$/, 'standings'); return TABS.includes(h) ? h : 'today'; };
+let tab = fromHash();
+function drawNav() {
+  const gi = NAV.findIndex(([, ps]) => ps.some(p => p[0] === tab)), pages = NAV[gi][1]; LAST[gi] = tab;
+  $('.fx-tabs').replaceChildren(...NAV.map(([l], i) => { const b = txt('button', l, 'fx-tab'); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.group = i; b.setAttribute('aria-selected', String(i === gi)); return b; }));
+  const sub = $('.fx-subs'); sub.hidden = pages.length < 2;
+  sub.replaceChildren(...pages.map(([id, l]) => { const b = txt('button', l); b.type = 'button'; b.dataset.tab = id; if (id === tab) b.setAttribute('aria-current', 'page'); return b; }));
+}
 function showTab(t) {
   if (INLINE && t !== tab) { closeInline(); INLINE = null; }
   if (t !== tab) { closeBig(); delete PARAMS.big; }
   tab = t; history.replaceState(null, '', '#' + t);
-  document.querySelectorAll('.fx-tab').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t ? 'true' : 'false'));
-  TABS.forEach(id => { document.getElementById(id).hidden = id !== t; });
-  const sel = $('.fx-tab[aria-selected="true"]'), bar = $('.fx-tabs');
-  if (sel && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: sel.offsetLeft - bar.clientWidth / 2 + sel.clientWidth / 2, behavior: 'smooth' });
+  drawNav(); TABS.forEach(id => { document.getElementById(id).hidden = id !== t; });
   draw();
 }
-document.querySelectorAll('.fx-tab').forEach(b => b.addEventListener('click', () => { const top = $('.fx-tabs').offsetTop; showTab(b.dataset.tab); if (window.scrollY > top) window.scrollTo({ top }); }));
-document.querySelectorAll('.fx-jump button').forEach(b => b.addEventListener('click', () => { const el = document.getElementById(b.dataset.jump); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
+$('#nav').addEventListener('click', ev => { const b = ev.target.closest('button'); if (!b) return; const top = $('#nav').offsetTop; showTab(b.dataset.tab || LAST[b.dataset.group] || NAV[b.dataset.group][1][0][0]); if (window.scrollY > top) window.scrollTo({ top }); });
+window.addEventListener('hashchange', () => { if (fromHash() !== tab) showTab(fromHash()); });
+document.addEventListener('click', ev => { const b = ev.target.closest('[data-jump]'); if (!b) return; const el = document.getElementById(b.dataset.jump); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+// long explanations fold away behind a link so the numbers come first
+document.querySelectorAll('.fx-page .fx-note').forEach(n => { if (n.textContent.length < 150 && n.id !== 'st-best-note') return; const d = txt('details', null, 'fx-how'); n.replaceWith(d); d.append(txt('summary', 'How this works'), n); });
 
 // ---------- shared pieces ----------
 function irAlert(host) {
@@ -727,10 +737,10 @@ const drawToday = makeToday({ d3, rows, meta, MY, txt, tile, makeTable, nameCell
   projDay: (tid, d) => lineupSum(rows('players').filter(p => p.team_id === tid && aw(p) > 0 && plays(p.nba_team, d)).map(p => ({ positions: p.positions, v: val(p) * aw(p) }))), limits: { adds: ADD_LIMIT, roster: ROSTER_MAX, centers: CENTER_MAX } });
 
 // ---------- MY TEAM ----------
+function drawTodayPage() { irAlert($('#me-alert')); drawToday($('#me-today')); matchPanel($('#me-match'), rows('week_board').find(r => r.team_id === MY()), 'myday', { title: false }); }
 function drawMe() {
   const tid = MY();
-  irAlert($('#me-alert')); drawToday($('#me-today')); heroFor($('#me-hero'), tid);
-  matchPanel($('#me-match'), rows('week_board').find(r => r.team_id === tid), 'myday', { title: false });
+  heroFor($('#me-hero'), tid);
   playerCards($('#me-cards'), tid); rosterTable($('#me-roster'), tid); lineupGrid($('#me-lineup'), tid); seasonTrend($('#me-trend'), tid); schedTable($('#me-sched'), tid);
   movesTable($('#me-moves'), r => r.team_ids.includes(tid));
 }
@@ -842,7 +852,7 @@ function drawStream() {
     table.addEventListener('click', e => { if (e.target.closest('.fx-inline')) return; const tr = e.target.closest('tbody tr[data-pid]'); if (tr) openPlayer(Number(tr.dataset.pid), tr); });
     bh.append(table); if (!fa.length) bh.append(txt('p', 'No free agents play in this window.', 'fx-note')); }
 
-  drawRising($('#st-rise'), 25);
+  drawRising($('#st-rise'), 25); drawRisers();
 
   // who to drop
   const xd = d3.range(m.today_day + (today ? 0 : 1), m.week_end_day + 8), dayList = new Map(xd.map(d => [d, mine.filter(p => plays(p.nba_team, d))]));
@@ -1053,6 +1063,8 @@ function drawTrends() {
   const det = txt('details'), sum = txt('summary', 'Show as a table'); sum.className = 'fx-note'; sum.style.cursor = 'pointer'; det.append(sum);
   if (labels.length) { const { table, tbody } = makeTable([['team', 'Team']].concat(labels.map((l, i) => ['c' + i, l, 'num']))); series.forEach(s2 => { const tr = document.createElement('tr'); if (s2.id === my) tr.className = 'me'; tr.append(teamCell(s2.name, s2.id)); s2.values.forEach(v => tr.append(txt('td', v == null ? '–' : fmt(v), 'num'))); tbody.append(tr); }); const w = txt('div', null, 'fx-tbl-wrap'); w.append(table); det.append(w); }
   host.append(det);
+}
+function drawRisers() {
   const rh = $('#risers'); rh.replaceChildren();
   const own = Object.keys(HIST.owned || {}).sort();
   if (own.length < 2) { rh.append(txt('p', 'Needs two days of ownership history; this fills in after tomorrow\'s first update.', 'fx-note')); return; }
@@ -1118,12 +1130,13 @@ function draw() {
   const scrollY = window.scrollY;
   GBY = null;
   if (tab !== 'me' && tab !== 'teams') closeBig();
-  ({ me: drawMe, week: drawWeek, stream: drawStream, trade: drawTrade, standings: drawStandings, teams: drawTeams, players: drawPlayers, moves: drawMoves, trends: drawTrends, advanced: drawAdvanced, score: drawScorecard })[tab]();
+  ({ today: drawTodayPage, me: drawMe, week: drawWeek, stream: drawStream, trade: drawTrade, standings: () => { drawStandings(); drawTrends(); }, teams: drawTeams, players: drawPlayers, moves: drawMoves, advanced: drawAdv, score: () => { drawStream(); drawScorecard(); } })[tab]();
   applyRosterView(); applySorts(); reopenInline();
   window.scrollTo(0, scrollY);
 }
+function drawAdv() { drawAdvanced(); $('#adv-jump').replaceChildren(...[...document.querySelectorAll('#adv .fx-adv-h')].map((h, i) => { h.id = 'adv-h' + i; const b = txt('button', h.textContent); b.dataset.jump = h.id; return b; })); }
 async function start() {
-  document.querySelectorAll('.fx-tab').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab ? 'true' : 'false'));
+  drawNav();
   TABS.forEach(id => { document.getElementById(id).hidden = id !== tab; });
   if (!(await load())) { $('#asof').textContent = 'no data yet: the first update hasn\'t finished'; return; }
   draw();

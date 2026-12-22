@@ -26,35 +26,26 @@
     <p class="fx-asof"><span id="lgname">FRC 1360 Fantasy Basketball 2027</span> · head-to-head points · <span id="asof">loading…</span></p>
   </header>
 
-  <nav class="fx-tabs" role="tablist" aria-label="Sections">
-    <button class="fx-tab" role="tab" data-tab="me">My team</button>
-    <button class="fx-tab" role="tab" data-tab="week">This week</button>
-    <button class="fx-tab" role="tab" data-tab="stream">Streaming</button>
-    <button class="fx-tab" role="tab" data-tab="trade">Trade machine</button>
-    <button class="fx-tab" role="tab" data-tab="standings">Standings</button>
-    <button class="fx-tab" role="tab" data-tab="teams">Teams</button>
-    <button class="fx-tab" role="tab" data-tab="players">Players</button>
-    <button class="fx-tab" role="tab" data-tab="moves">Transactions</button>
-    <button class="fx-tab" role="tab" data-tab="trends">Trends</button>
-    <button class="fx-tab" role="tab" data-tab="advanced">Advanced stats</button>
-    <button class="fx-tab" role="tab" data-tab="score">Scorecard</button>
-  </nav>
+  <div class="fx-nav" id="nav">
+    <nav class="fx-tabs" role="tablist" aria-label="Sections"></nav>
+    <nav class="fx-subs" aria-label="Pages in this section"></nav>
+  </div>
+
+  <!-- ================= TODAY ================= -->
+  <section class="fx-page" id="today">
+    <div id="me-alert"></div>
+    <div class="fx-card fx-wide" id="me-today"></div>
+    <h2 class="fx-sec">This week's matchup</h2>
+    <div class="fx-card fx-wide" id="me-match"></div>
+  </section>
 
   <!-- ================= MY TEAM ================= -->
-  <section class="fx-page" id="me">
-    <p class="fx-intro">Everything about Claude FC in one place.</p>
+  <section class="fx-page" id="me" hidden>
     <nav class="fx-jump" aria-label="On this page">
-      <button data-jump="me-today-h">Today</button><button data-jump="me-overview">Overview</button><button data-jump="me-matchup">This week's matchup</button><button data-jump="me-roster-h">Roster</button><button data-jump="me-next">Next 7 days</button><button data-jump="me-trend-h">Season trend</button><button data-jump="me-season">Schedule &amp; moves</button>
+      <button data-jump="me-overview">Overview</button><button data-jump="me-roster-h">Roster</button><button data-jump="me-next">Next 7 days</button><button data-jump="me-trend-h">Season trend</button><button data-jump="me-season">Schedule &amp; moves</button>
     </nav>
-    <div id="me-alert"></div>
-    <h2 class="fx-sec" id="me-today-h">Today</h2>
-    <div class="fx-card fx-wide" id="me-today"></div>
-
     <h2 class="fx-sec" id="me-overview">Overview</h2>
     <div class="fx-card fx-wide fx-hero" id="me-hero"></div>
-
-    <h2 class="fx-sec" id="me-matchup">This week's matchup</h2>
-    <div class="fx-card fx-wide" id="me-match"></div>
 
     <h2 class="fx-sec" id="me-roster-h">Roster</h2>
     <div class="fx-card fx-wide">
@@ -105,11 +96,11 @@
 
   <!-- ================= STREAMING ================= -->
   <section class="fx-page" id="stream" hidden>
-    <p class="fx-intro">Where your lineup has holes, who fills them best, and how your past pickups and drops worked out.</p>
+    <p class="fx-intro">Where your lineup has holes and who fills them best.</p>
     <div id="st-alert"></div>
     <div class="fx-card fx-wide fx-hero" id="st-status"></div>
     <nav class="fx-jump" aria-label="On this page">
-      <button data-jump="st-days-h">Open spots by day</button><button data-jump="st-best-h">Best pickups</button><button data-jump="st-rise-h">Rising minutes</button><button data-jump="st-drop-h">Who to drop</button><button data-jump="st-mine-h">On my roster</button><button data-jump="st-cut-h">Dropped</button>
+      <button data-jump="st-days-h">Open spots by day</button><button data-jump="st-best-h">Best pickups</button><button data-jump="st-rise-h">Rising minutes</button><button data-jump="st-own-h">Gaining owners</button><button data-jump="st-drop-h">Who to drop</button>
     </nav>
 
     <h2 class="fx-sec" id="st-days-h">Open spots by day</h2>
@@ -131,23 +122,15 @@
       <div class="fx-tbl-wrap" id="st-rise"></div>
     </div>
 
+    <h2 class="fx-sec" id="st-own-h">Free agents gaining owners</h2>
+    <div class="fx-card fx-wide"><p class="fx-note">Change in % owned across ESPN over the last few days, free agents only.</p><div class="fx-tbl-wrap" id="risers"></div></div>
+
     <h2 class="fx-sec" id="st-drop-h">Who to drop</h2>
     <div class="fx-card fx-wide">
       <p class="fx-note">Your players ranked by the points they'd actually add to your best lineup from today through the end of next week, lowest first. Own % in amber (50%+) means another manager will likely grab him. A dropped player sits on waivers for a day.</p>
       <div class="fx-tbl-wrap" id="st-drop"></div>
     </div>
 
-    <h2 class="fx-sec" id="st-mine-h">Streamers on my roster</h2>
-    <div class="fx-card fx-wide">
-      <p class="fx-note">Players you picked up who are still on Claude FC. "For you" is the points he's scored in your starting lineup since you added him (starts in brackets; covers the last two weeks). Last 5 runs oldest to newest, points on top and minutes underneath: green 35+, red under 20. A green line marks when you added him, a red line when you dropped him.</p>
-      <div class="fx-tbl-wrap" id="st-mine"></div>
-    </div>
-
-    <h2 class="fx-sec" id="st-cut-h">Dropped</h2>
-    <div class="fx-card fx-wide">
-      <p class="fx-note">Everyone you've cut, newest first. "Avg since" is how he's played after you dropped him (games in brackets). "Swap edge" is the player you added minus him since the swap: positive means the swap is working.</p>
-      <div class="fx-tbl-wrap" id="st-cut"></div>
-    </div>
   </section>
 
   <!-- ================= TRADE MACHINE ================= -->
@@ -166,7 +149,7 @@
   <section class="fx-page" id="standings" hidden>
     <p class="fx-intro">The season so far, and where it's heading.</p>
     <nav class="fx-jump" aria-label="On this page">
-      <button data-jump="st-power-h">Power rankings &amp; odds</button><button data-jump="st-season-h">Standings &amp; season leaderboard</button><button data-jump="st-luck-h">Luck</button>
+      <button data-jump="st-power-h">Power rankings &amp; odds</button><button data-jump="st-season-h">Standings &amp; season leaderboard</button><button data-jump="st-luck-h">Luck</button><button data-jump="st-trend-h">Over the season</button>
     </nav>
     <h2 class="fx-sec" id="st-power-h">Power rankings &amp; odds</h2>
     <div class="fx-card fx-wide">
@@ -184,25 +167,27 @@
       <div class="fx-ctl"><label>Show <select id="luck-week" aria-label="Week"></select></label></div>
       <div class="fx-tbl-wrap" id="luck"></div>
     </div>
+    <h2 class="fx-sec" id="st-trend-h">Over the season</h2>
+    <div class="fx-ctl" id="tr-ctl"></div>
+    <div class="fx-card fx-wide" id="trend-chart"></div>
   </section>
 
   <!-- ================= TEAMS ================= -->
   <section class="fx-page" id="teams" hidden>
-    <p class="fx-intro">Any team in the league, laid out the same way as My team.</p>
     <div class="fx-ctl"><label>Team <select id="team-sel" aria-label="Team"></select></label></div>
     <nav class="fx-jump" aria-label="On this page">
-      <button data-jump="tm-overview">Overview</button><button data-jump="tm-match-h">This week's matchup</button><button data-jump="tm-trend-h">Season trend</button><button data-jump="tm-roster-h">Roster</button><button data-jump="tm-next">Next 7 days</button><button data-jump="tm-season">Schedule &amp; moves</button>
+      <button data-jump="tm-overview">Overview</button><button data-jump="tm-match-h">This week's matchup</button><button data-jump="tm-roster-h">Roster</button><button data-jump="tm-next">Next 7 days</button><button data-jump="tm-trend-h">Season trend</button><button data-jump="tm-season">Schedule &amp; moves</button>
     </nav>
     <h2 class="fx-sec" id="tm-overview">Overview</h2>
     <div class="fx-card fx-wide fx-hero" id="tm-hero"></div>
     <h2 class="fx-sec" id="tm-match-h">This week's matchup</h2>
     <div class="fx-card fx-wide" id="tm-match"></div>
-    <h2 class="fx-sec" id="tm-trend-h">Season trend</h2>
-    <div class="fx-card fx-wide" id="tm-trend"></div>
     <h2 class="fx-sec" id="tm-roster-h">Roster</h2>
     <div class="fx-card fx-wide"><div class="fx-seg fx-seg-sm" role="group" aria-label="Roster view" data-view-for="tm"><button type="button" data-view="cards">Cards</button><button type="button" data-view="sheet">Spreadsheet</button></div><div class="fx-cards" id="tm-cards"></div><div class="fx-tbl-wrap" id="tm-roster"></div></div>
     <h2 class="fx-sec" id="tm-next">Next 7 days</h2>
     <div class="fx-card fx-wide"><div class="fx-tbl-wrap fx-free" id="tm-lineup"></div></div>
+    <h2 class="fx-sec" id="tm-trend-h">Season trend</h2>
+    <div class="fx-card fx-wide" id="tm-trend"></div>
     <h2 class="fx-sec" id="tm-season">Schedule &amp; moves</h2>
     <div class="fx-grid">
       <div class="fx-card"><h3 class="fx-ct">Matchup schedule</h3><div class="fx-tbl-wrap" id="tm-sched"></div></div>
@@ -218,9 +203,6 @@
       <label>Position <select id="pl-pos" aria-label="Position"><option value="">All</option><option>PG</option><option>SG</option><option>SF</option><option>PF</option><option>C</option></select></label>
       <label>Search <input id="pl-q" type="search" placeholder="player or team" aria-label="Search players"></label>
     </div>
-    <nav class="fx-jump" aria-label="On this page">
-      <button data-jump="pl-top-h">Top players</button><button data-jump="pl-proj-h">Beating &amp; missing projections</button>
-    </nav>
     <h2 class="fx-sec" id="pl-top-h">Top players</h2>
     <div class="fx-card fx-wide">
       <p class="fx-note">Ranked by total fantasy points (tap a header to re-sort). Tap any player to open his game-by-game chart under his row; tap again to close. The dated columns are each game's +/− against ESPN's projection over the last 7 days.</p>
@@ -244,25 +226,18 @@
     <div class="fx-card fx-wide"><div class="fx-tbl-wrap fx-tall" id="movelist"></div></div>
   </section>
 
-  <!-- ================= TRENDS ================= -->
-  <section class="fx-page" id="trends" hidden>
-    <p class="fx-intro">How the league has moved over the season. Playoff odds, rating and rank gain one point a day, starting Nov 14.</p>
-    <div class="fx-ctl" id="tr-ctl"></div>
-    <div class="fx-card fx-wide" id="trend-chart"></div>
-    <h2 class="fx-sec">Free agents gaining owners</h2>
-    <div class="fx-card fx-wide"><p class="fx-note">Change in % owned across ESPN over the last few days, free agents only.</p><div class="fx-tbl-wrap" id="risers"></div></div>
-  </section>
-
   <!-- ================= ADVANCED STATS ================= -->
   <section class="fx-page" id="advanced" hidden>
-    <p class="fx-intro">How the season has gone across the league: luck, scoring patterns, roster building and player form. Finished weeks only unless a chart says otherwise. Tap or hover any dot, bar or cell for details. Playoff odds are on the Standings tab.</p>
+    <p class="fx-intro">How the season has gone across the league: luck, scoring patterns, roster building and player form. Finished weeks only unless a chart says otherwise. Tap or hover any dot, bar or cell for details. Playoff odds are under League, Standings.</p>
+    <nav class="fx-jump" id="adv-jump" aria-label="On this page"></nav>
     <div id="adv"></div>
   </section>
 
   <!-- ================= SCORECARD ================= -->
   <section class="fx-page" id="score" hidden>
-    <p class="fx-intro">Is Claude's advice worth following? Every clear call, checked against what the players actually scored afterwards.</p>
+    <p class="fx-intro">Is the advice worth following? Every clear call, checked against what the players actually scored afterwards, plus how your own moves worked out.</p>
     <div class="fx-card fx-wide" id="sc-head"></div>
+    <nav class="fx-jump" aria-label="On this page"><button data-jump="sc-list-h">Claude's calls</button><button data-jump="sc-picks-h">Site's daily pick</button><button data-jump="st-mine-h">Your pickups</button><button data-jump="st-cut-h">Your drops</button><button data-jump="sc-weeks-h">Matchup forecasts</button></nav>
     <h2 class="fx-sec" id="sc-list-h">Claude's calls</h2>
     <div class="fx-card fx-wide">
       <p class="fx-note">Points each side scored from the day the advice took effect, missed games included. When one side has fewer players, each open spot is credited with a typical free agent (85 points a week). "Right" means the advice was worth 10+ points a week. Trades are followed all season, pickups for four weeks unless the advice was for a shorter time. This compares the players only: it doesn't know who would have fit in your lineup, or whether the other manager would have said yes. November is mostly missing because those chats can't be read back, and several December trades involve the same players, so they rise and fall together.</p>
@@ -270,6 +245,17 @@
     </div>
     <h2 class="fx-sec" id="sc-picks-h">The site's own top pickup</h2>
     <div class="fx-card fx-wide"><p class="fx-note">The best add/drop from the Today panel, saved automatically once a day so it can't be changed later. Each is followed through the end of the next week.</p><div id="sc-picks"></div></div>
+    <h2 class="fx-sec" id="st-mine-h">Your pickups</h2>
+    <div class="fx-card fx-wide">
+      <p class="fx-note">Players you picked up who are still on Claude FC. "For you" is the points he's scored in your starting lineup since you added him (starts in brackets; covers the last two weeks). Last 5 runs oldest to newest, points on top and minutes underneath: green 35+, red under 20. A green line marks when you added him, a red line when you dropped him.</p>
+      <div class="fx-tbl-wrap" id="st-mine"></div>
+    </div>
+
+    <h2 class="fx-sec" id="st-cut-h">Your drops</h2>
+    <div class="fx-card fx-wide">
+      <p class="fx-note">Everyone you've cut, newest first. "Avg since" is how he's played after you dropped him (games in brackets). "Swap edge" is the player you added minus him since the swap: positive means the swap is working.</p>
+      <div class="fx-tbl-wrap" id="st-cut"></div>
+    </div>
     <h2 class="fx-sec" id="sc-weeks-h">Matchup forecasts</h2>
     <div class="fx-card fx-wide" id="sc-weeks"></div>
   </section>

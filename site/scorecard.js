@@ -26,11 +26,11 @@ export default function (env) {
   const num = (v, s) => { const td = txt('td', s, 'num ' + (v == null ? '' : v > 0 ? 'up' : v < 0 ? 'down' : '')); if (v != null) td.dataset.sort = v; return td; };
 
   function table(host, list, mine) {
-    const cols = [['when', 'Date']].concat(mine ? [['type', 'Call']] : [], [['get', 'Get'], ['give', 'Give up'], ['res', 'Result'], ['per', 'Points a week', 'num', 'How many points a week the advice was worth, right or wrong'], ['edge', 'Total so far', 'num']], mine ? [['did', 'You did it?']] : []);
+    const cols = [['when', 'Date']].concat(mine ? [['type', 'Call']] : [], [['res', 'Result'], ['per', 'Points a week', 'num', 'How many points a week the advice was worth, right or wrong'], ['edge', 'Total so far', 'num'], ['get', 'Get'], ['give', 'Give up']], mine ? [['did', 'You did it?']] : []);
     const { table: t, tbody } = makeTable(cols);
     list.forEach(({ e, s }) => { const tr = document.createElement('tr'); tr.append(txt('td', when(e.date), 'muted'));
       if (mine) { const c = txt('td', { trade: 'Trade', add: 'Pickup', lineup: 'Lineup' }[e.type] + (e.stance === 'dont' ? ': don\'t' : ''), 'fx-sc-call'); if (e.note) c.append(txt('small', e.note)); tr.append(c); }
-      tr.append(cell(people(s.get)), cell(people(s.give)), cell(badge(s.verdict)), num(s.verdict === 'early' ? null : s.days < 7 ? null : s.per, s.verdict === 'early' || s.days < 7 ? '–' : sg(s.per)), num(s.edge, s.edge == null ? '–' : sg(s.edge)));
+      tr.append(cell(badge(s.verdict)), num(s.verdict === 'early' ? null : s.days < 7 ? null : s.per, s.verdict === 'early' || s.days < 7 ? '–' : sg(s.per)), num(s.edge, s.edge == null ? '–' : sg(s.edge)), cell(people(s.get)), cell(people(s.give)));
       if (mine) tr.append(txt('td', { yes: 'Yes', no: 'No', partly: 'Partly', open: 'Not yet' }[e.followed] || '–', e.followed === 'yes' ? '' : 'muted')); tbody.append(tr); });
     const w = txt('div', null, 'fx-tbl-wrap fx-tall'); w.append(t); host.replaceChildren(w);
   }

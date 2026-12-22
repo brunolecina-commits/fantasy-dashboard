@@ -29,7 +29,13 @@ button, input, select { font: inherit; }
 .fx-head h1 { font-family: var(--font-serif); font-weight: 400; font-size: 30px; line-height: 1.15; margin: 0 0 var(--gap-xs); }
 .fx-asof { font-size: var(--fs-caption); color: var(--color-fg-muted); margin: 0; }
 .fx-asof .stale { color: var(--color-bad); font-weight: var(--fw-medium); }
-.fx-tabs { display: flex; gap: var(--gap-xs); flex-wrap: wrap; margin: var(--gap-lg) 0 var(--gap-md); border-bottom: 1px solid var(--color-border-line); position: sticky; top: 0; z-index: 20; background: var(--color-bg); }
+.fx-nav { position: sticky; top: 0; z-index: 20; background: var(--color-bg); margin: var(--gap-lg) 0 var(--gap-md); }
+.fx-tabs { display: flex; gap: var(--gap-xs); border-bottom: 1px solid var(--color-border-line); }
+.fx-subs { display: flex; gap: var(--gap-xs); padding: var(--gap-sm) 0; }
+.fx-subs[hidden] { display: none; }
+.fx-subs button { font-size: var(--fs-body); color: var(--color-fg-muted); background: none; border: 0; border-radius: 999px; padding: 5px 14px; cursor: pointer; white-space: nowrap; }
+.fx-subs button:hover { color: var(--color-fg); }
+.fx-subs button[aria-current] { color: var(--color-fg); font-weight: var(--fw-medium); background: color-mix(in srgb, var(--color-fg) 9%, transparent); }
 .fx-tab { font-size: var(--fs-body); background: none; border: 0; border-bottom: 2px solid transparent; color: var(--color-fg-muted); padding: 10px var(--pad-md); cursor: pointer; margin-bottom: -1px; white-space: nowrap; }
 .fx-tab:hover { color: var(--color-fg); }
 .fx-tab[aria-selected="true"] { color: var(--color-fg); border-bottom-color: var(--color-fg); font-weight: var(--fw-medium); }
@@ -40,9 +46,9 @@ button, input, select { font: inherit; }
 .fx-wide { margin-bottom: var(--gap-md); }
 .fx-intro { font-size: var(--fs-body); color: var(--color-fg-muted); margin: 0 0 var(--gap-sm); }
 .fx-jump { display: flex; flex-wrap: wrap; gap: var(--gap-xs); margin-bottom: var(--gap-sm); }
-.fx-jump button { font-size: var(--fs-caption); color: var(--color-fg); background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
-.fx-jump button:hover { border-color: var(--color-fg-muted); }
-.fx-sec { font-size: var(--fs-heading); font-weight: var(--fw-medium); margin: var(--gap-xl) 0 var(--gap-sm); scroll-margin-top: 64px; }
+.fx-jump button { font-size: var(--fs-caption); color: var(--color-fg-muted); background: none; border: 0; padding: 3px 8px 3px 0; cursor: pointer; text-decoration: underline; text-decoration-color: var(--color-border-line); text-underline-offset: 3px; }
+.fx-jump button:hover { color: var(--color-fg); text-decoration-color: currentColor; }
+.fx-sec { font-size: var(--fs-heading); font-weight: var(--fw-medium); margin: var(--gap-xl) 0 var(--gap-sm); scroll-margin-top: 104px; }
 .fx-page > .fx-sec:first-of-type { margin-top: var(--gap-md); }
 .fx-ct { font-size: var(--fs-heading); font-weight: var(--fw-medium); margin: 0 0 var(--gap-xs); }
 h4.fx-ct { font-size: var(--fs-body); margin-top: var(--gap-lg); }
@@ -262,9 +268,11 @@ details.fx-injgrp > .fx-cards { margin: 4px 0 0; }
 @media (max-width: 640px) {
   .fx { padding: calc(14px + env(safe-area-inset-top)) 12px calc(70px + env(safe-area-inset-bottom)); }
   .fx-head h1 { font-size: 23px; }
-  .fx-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: var(--gap-md) -12px var(--gap-md); padding: 0 6px; }
+  .fx-nav { margin: var(--gap-md) -12px var(--gap-md); padding: 0 8px; }
+  .fx-tabs { gap: 0; justify-content: space-between; overflow-x: auto; scrollbar-width: none; }
   .fx-tabs::-webkit-scrollbar { display: none; }
-  .fx-tab { padding: 10px 9px; }
+  .fx-tab { padding: 10px 6px; }
+  .fx-subs button { padding: 5px 11px; }
   .fx-card { padding: var(--pad-md); }
   .fx-jump { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -12px var(--gap-sm); padding: 0 12px; }
   .fx-jump::-webkit-scrollbar { display: none; }
@@ -355,3 +363,8 @@ details.fx-injgrp > .fx-cards { margin: 4px 0 0; }
 .fx-sc-call small { white-space: normal; max-width: 13rem; }
 #sc-list td, #sc-picks td { vertical-align: top; }
 #sc-list .fx-res, #sc-picks .fx-res, #sc-weeks .fx-res { white-space: nowrap; }
+
+.fx-how { margin: 0 0 var(--gap-sm); }
+.fx-how summary { font-size: var(--fs-caption); color: var(--color-fg-muted); cursor: pointer; width: fit-content; }
+.fx-how[open] summary { margin-bottom: var(--gap-xs); }
+.fx-adv-h { scroll-margin-top: 104px; }

@@ -101,10 +101,18 @@ const pool = [...await kq(["ONTEAM"], 200), ...await kq(["FREEAGENT", "WAIVERS"]
   return [p.id, p.fullName, e.onTeamId || 0, e.status === "ONTEAM" ? "" : e.status === "WAIVERS" ? "W" : "FA", pro[p.proTeamId] || "FA", p.eligibleSlots.filter(x => x <= 4).map(x => eligN[x]).join(","), p.injuryStatus === "ACTIVE" || !p.injuryStatus ? "" : p.injuryStatus === "DAY_TO_DAY" ? "DTD" : p.injuryStatus, r1(p.ownership?.percentOwned), e.ratings?.["0"]?.totalRanking || 0, a?.stats?.["42"] || 0, Math.round(a?.appliedTotal || 0), r1(a?.appliedAverage), r1(pr?.appliedAverage), Math.round(pr?.appliedTotal || 0), [0, 6, 3, 2, 1, 17, 11, 40].map(k => r1(av[k])).concat([r1((av[19] || 0) * 100)]).join(","), g, [0, 6, 3, 2, 1, 17, 11, 40].map(k => r1((pr?.averageStats || {})[k])).join(",")]; });
 // full game logs for every player in the advice scorecard, whoever owns him now: [day, points, minutes]
 const adv = existsSync("history/advice.json") ? JSON.parse(readFileSync("history/advice.json", "utf8")) : [], pk0 = existsSync("history/picks.json") ? JSON.parse(readFileSync("history/picks.json", "utf8")) : { picks: [] };
-const trackIds = [...new Set([...adv, ...pk0.picks].flatMap(e => [...e.get, ...e.give].map(x => x[0])))], tracked = {};
-for (let i = 0; i < trackIds.length; i += 40) {
-  const r = await j(`${base}?view=kona_player_info&scoringPeriodId=${sp}`, { "x-fantasy-filter": JSON.stringify({ players: { filterIds: { value: trackIds.slice(i, i + 40) }, limit: 40, filterStatsForTopScoringPeriodIds: { value: 170, additionalValue: ["00" + SEASON] } } }) });
-  (r.players || []).forEach(e => { const p = e.player; tracked[p.id] = (p.stats || []).filter(x => x.statSplitTypeId === 5 && x.seasonId === SEASON && x.statSourceId === 0).map(x => [x.scoringPeriodId, Math.round(x.appliedTotal || 0), Math.round(x.stats?.["40"] || 0)]).sort((a, b) => a[0] - b[0]); });
+const trackIds = [...new Set([...adv, ...pk0.picks].flatMap(e => [...e.get, ...e.give].map(x => x[0])))];
+const tracked = existsSync("history/games.json") ? JSON.parse(readFileSync("history/games.json", "utf8")) : {};
+const keepGames = (id, list) => { const m = new Map((tracked[id] || []).map(g => [g[0], g])); list.forEach(g => m.set(g[0], g)); tracked[id] = [...m.values()].sort((a, b) => a[0] - b[0]); };
+{ // days he was on anyone's roster, from the saved season log (no minutes there: 1 = played)
+  const want = new Set(trackIds); for (const [d, day] of Object.entries(cache.days)) for (const [pid, pts] of day.log) if (want.has(pid) && !(tracked[pid] || []).some(g => g[0] === +d)) keepGames(pid, [[+d, pts, pts ? 1 : 0]]); }
+for (let i = 0; i < trackIds.length; i += 25) { // ESPN refuses long logs, so step down until it answers; a failure here never stops an update
+  for (const n of [60, 40, 30, 20, 10]) {
+    const r = await fetch(`${base}?view=kona_player_info&scoringPeriodId=${sp}`, { headers: { Cookie: cookie, Accept: "application/json", "x-fantasy-filter": JSON.stringify({ players: { filterIds: { value: trackIds.slice(i, i + 25) }, filterStatsForTopScoringPeriodIds: { value: n, additionalValue: ["00" + SEASON] } } }) } }).catch(() => null);
+    if (!r || !r.ok) { console.error(`scorecard logs: ${n} days refused (${r ? r.status : "no answer"})`); continue; }
+    ((await r.json()).players || []).forEach(e => keepGames(e.player.id, (e.player.stats || []).filter(x => x.statSplitTypeId === 5 && x.seasonId === SEASON && x.statSourceId === 0).map(x => [x.scoringPeriodId, Math.round(x.appliedTotal || 0), Math.round(x.stats?.["40"] || 0)])));
+    console.error(`scorecard logs: got ${n} days`); break;
+  }
 }
 let fa = 0;
 const poolKept = pool.filter(r => { if (r[2]) return true; if (fa++ < 60 || r[7] >= 5) return true;

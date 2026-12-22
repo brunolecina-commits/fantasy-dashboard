@@ -120,7 +120,7 @@ export default function (env) {
 
     // ---- add/drop ----
     const up = rising().slice(0, 4);
-    if (up.length) { const p = txt('p', null, 'fx-hurt'); p.append(txt('b', 'Free agents with rising minutes: '), up.map(r => r.p.player + ' (' + Math.round(r.m3) + ' min' + (r.up == null ? '' : ', up ' + Math.round(r.up)) + ')').join(', ') + '. Full list on the Streaming tab.'); b.append(p); }
+    if (up.length) { const p = txt('p', null, 'fx-hurt'); p.append(txt('b', 'Free agents with rising minutes: '), up.map(r => r.p.player + ' (' + Math.round(r.m3) + ' min' + (r.up == null ? '' : ', up ' + Math.round(r.up)) + ')').join(', ') + '. Full list under Moves, Pickups.'); b.append(p); }
     const c = txt('div', null, 'fx-today-add'); host.append(c); c.append(txt('h3', 'Best add/drop right now', 'fx-ct'));
     if (left <= 0) { c.append(txt('p', 'You have used all ' + limits.adds + ' adds this week. They reset Monday.', 'fx-note')); return; }
     const key = m.pulled_at + '|' + locked;
