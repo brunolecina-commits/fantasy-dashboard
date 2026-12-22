@@ -134,7 +134,7 @@ for row in d.get("pool", []):
             continue  # did not play
         pgames.append({"player_id": pid, "day": int(sp), "date": day_date(sp), "fpts": int(fp), "min": int(mn)})
 
-files = {"meta": meta, "teams": teams, "matchups": matchups, "daily": daily,
+files = {"nba_days": d.get("nbaDays", {}), "meta": meta, "teams": teams, "matchups": matchups, "daily": daily,
          "players": players, "game_log": log, "nba_schedule": schedule, "activity": activity, "player_pool": pool, "player_games": pgames}
 for k, v in files.items():
     json.dump(v, open(os.path.join(out, f"{k}.json"), "w"), ensure_ascii=False)

@@ -342,3 +342,9 @@ details.fx-injgrp > .fx-cards { margin: 4px 0 0; }
 @media (max-width: 800px) { .fx-today { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 800px) { .fx-today-add .fx-av { display: none; } .fx-today-add td.fx-pc .sub { max-width: 8rem; } }
 .fx-tag.rise { color: var(--color-ok); border-color: color-mix(in srgb, var(--color-ok) 50%, transparent); }
+
+/* trade machine */
+.fx-verdict { font-size: var(--fs-heading); font-weight: var(--fw-medium); margin: 0 0 var(--gap-md); }
+.fx-verdict .up { color: var(--color-ok); } .fx-verdict .down { color: var(--color-bad); }
+.fx-tr-players { margin: var(--gap-md) 0; }
+.fx-warn-line select { margin: 0 2px; font-size: var(--fs-body); color: var(--color-fg); background: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: 6px; padding: 2px 6px; max-width: 100%; }

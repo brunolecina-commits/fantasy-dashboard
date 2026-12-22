@@ -21,9 +21,9 @@ function bestLineup(list) { // items need .positions ("PG,SG") and .v; returns t
 const lineupSum = list => d3.sum(bestLineup(list), p => p.v);
 
 // ---------- data & state ----------
-const FILES = ['meta', 'teams', 'matchups', 'daily', 'players', 'game_log', 'nba_schedule', 'activity', 'player_pool', 'player_games', 'derived', 'history', 'status'];
+const FILES = ['meta', 'teams', 'matchups', 'daily', 'players', 'game_log', 'nba_schedule', 'activity', 'player_pool', 'player_games', 'derived', 'history', 'status', 'nba_days'];
 let RAW = {}, DATA = {}, DER = { teams: [], ev: {} }, HIST = { days: [], owned: {} };
-let EVM = new Map(), DM = new Map(), PINFO_M = new Map(), GAMES = new Set(), RISE = new Map();
+let EVM = new Map(), DM = new Map(), PINFO_M = new Map(), GAMES = new Set(), RISE = new Map(), SEASON_G = new Set();
 const PARAMS = {};
 const P = () => PARAMS;
 function setParams(o) { for (const [k, v] of Object.entries(o)) { if (v == null) delete PARAMS[k]; else PARAMS[k] = v; } draw(); }
@@ -56,6 +56,7 @@ function compute() {
   DM = new Map((DER.teams || []).map(t => [t.team_id, t]));
   PINFO_M = new Map(rows('player_pool').map(p => [p.player_id, p]));
   GAMES = new Set(rows('nba_schedule').map(g => g.nba_team + '|' + g.day));
+  SEASON_G = new Set(Object.entries(RAW.nba_days || {}).flatMap(([t, ds]) => ds.map(d => t + '|' + d)));
   DATA.week_board = cWeekBoard(); DATA.standings = cStandings(); DATA.roster = cRoster(); DATA.season_sched = cSeasonSched();
   DATA.games_by_team = cGames(); DATA.moves = cMoves(); DATA.rankings = cRankings(); DATA.day_scores = cDayScores();
   DATA.proj_daily = cProjDaily(); DATA.team_power = cTeamPower(); DATA.team_luck = cLuck(); DATA.stream_days = cStreamDays(); DATA.rising = cRising(); RISE = new Map(DATA.rising.map(r => [r.p.player_id, r]));
@@ -899,44 +900,10 @@ function drawStream() {
 }
 
 // ---------- TRADE MACHINE ----------
-const TR = { a: new Set(), b: new Set() };
-$('#tr-team').addEventListener('change', () => { TR.b.clear(); setParams({ trp: Number($('#tr-team').value) }); });
-$('#tr-clear').addEventListener('click', () => { TR.a.clear(); TR.b.clear(); draw(); });
-function drawTrade() {
-  const my = MY(), sel = $('#tr-team'), others = rows('teams').filter(t => t.team_id !== my);
-  if (sel.options.length !== others.length) sel.replaceChildren(...others.map(t => new Option(t.team + ' (' + t.manager + ')', t.team_id)));
-  const B = Number(P().trp ?? others[0].team_id); sel.value = String(B);
-  $('#tr-b-h').textContent = 'You get from ' + teamName(B);
-  const list = (host, tid, set) => {
-    host.replaceChildren(); const wrap = txt('div', null, 'fx-pick');
-    rows('players').filter(p => p.team_id === tid).sort((a, b) => val(b) - val(a)).forEach(p => {
-      const lab = txt('label', null, set.has(p.player_id) ? 'on' : ''), cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = set.has(p.player_id);
-      cb.addEventListener('change', () => { if (cb.checked) set.add(p.player_id); else set.delete(p.player_id); draw(); });
-      const nm = txt('span', null, 'nm'); nm.append(txt('b', p.player), txt('small', [p.positions, p.nba_team, p.slot === 'IR' ? 'IR' : '', p.status !== 'Healthy' ? p.status : ''].filter(Boolean).join(' · ')));
-      const v = txt('span', String(r1(val(p))), 'v'); v.append(txt('small', 'exp/gm'));
-      lab.append(cb, avatar(p.player, p.nba_team, p.status), nm, v); wrap.append(lab);
-    });
-    host.append(wrap);
-  };
-  list($('#tr-a'), my, TR.a); list($('#tr-b'), B, TR.b);
-  const res = $('#tr-res'); res.replaceChildren();
-  const ra = rows('players').filter(p => p.team_id === my), rb = rows('players').filter(p => p.team_id === B);
-  const out = ra.filter(p => TR.a.has(p.player_id)), inc = rb.filter(p => TR.b.has(p.player_id));
-  if (!out.length && !inc.length) { res.append(txt('p', 'Tick players on both sides to see the result.', 'fx-note')); return; }
-  const calc = (r, minus, plus) => { const after = r.filter(p => !minus.includes(p)).concat(plus.map(p => ({ ...p, slot: p.slot === 'IR' ? 'IR' : 'BE' })));
-    const f = (l, now) => lineupSum(l.map(p => ({ positions: p.positions, v: val(p) * (now ? aw(p) : 1) })));
-    return { now0: f(r, 1), now1: f(after, 1), full0: f(r, 0), full1: f(after, 0), size: after.filter(p => p.slot !== 'IR').length, c: after.filter(p => p.slot !== 'IR' && isC(p)).length }; };
-  const a = calc(ra, out, inc), b = calc(rb, inc, out);
-  const { table, tbody } = makeTable([['team', 'Team'], ['now', 'Best lineup now (per game)', 'num'], ['dnow', 'Change', 'num'], ['full', 'At full strength', 'num'], ['dfull', 'Change', 'num'], ['size', 'Roster', 'num'], ['c', 'Centers', 'num']]);
-  const delta = v => (Math.abs(v) < 0.05 ? '±0' : (v > 0 ? '+' : '−') + Math.abs(v).toFixed(1));
-  [[my, a], [B, b]].forEach(([id, r]) => { const tr = document.createElement('tr'); if (id === my) tr.className = 'me';
-    tr.append(teamCell(teamName(id), id), txt('td', r.now0.toFixed(1) + ' → ' + r.now1.toFixed(1), 'num'), txt('td', delta(r.now1 - r.now0), 'num ' + tone(delta(r.now1 - r.now0))), txt('td', r.full0.toFixed(1) + ' → ' + r.full1.toFixed(1), 'num'), txt('td', delta(r.full1 - r.full0), 'num ' + tone(delta(r.full1 - r.full0))),
-      txt('td', r.size + ' / ' + ROSTER_MAX, 'num' + (r.size > ROSTER_MAX ? ' bad' : '')), txt('td', r.c + ' / ' + CENTER_MAX, 'num' + (r.c > CENTER_MAX ? ' bad' : ''))); tbody.append(tr); });
-  const wrap = txt('div', null, 'fx-tbl-wrap'); wrap.append(table); res.append(wrap);
-  [[my, a], [B, b]].forEach(([id, r]) => { if (r.size > ROSTER_MAX) res.append(txt('p', teamName(id) + ' would have ' + r.size + ' players and must drop ' + (r.size - ROSTER_MAX) + '.', 'fx-warn-line')); if (r.c > CENTER_MAX) res.append(txt('p', teamName(id) + ' would have ' + r.c + ' centers; the limit is ' + CENTER_MAX + '.', 'fx-warn-line')); });
-  const sum = l => d3.sum(l, p => val(p));
-  res.append(txt('p', 'You send ' + sum(out).toFixed(1) + ' expected points a game and get ' + sum(inc).toFixed(1) + ' back. What matters more is the table: how each team\'s best legal 10 changes once slots are filled. "Now" counts today\'s injuries (IR and out at zero, day-to-day at 75%).', 'fx-note'));
-}
+const { default: makeTrade } = await import('./trade.js' + new URL(import.meta.url).search);
+const hasSeason = () => Object.keys(RAW.nba_days || {}).length > 0;
+const drawTrade = makeTrade({ d3, $, rows, meta, MY, P, setParams, draw: () => draw(), txt, makeTable, nameCell, teamCell, teamName, avatar, val, aw, isC, lineupSum, plays, hasSeason, tipOf, gamesOf, lastGames, irAlert, openPlayer, r1, tone,
+  seasonPlays: (nba, d) => SEASON_G.has(nba + '|' + d) || GAMES.has(nba + '|' + d), limits: { roster: ROSTER_MAX, centers: CENTER_MAX } });
 
 // ---------- STANDINGS ----------
 $('#luck-week').addEventListener('change', () => setParams({ luck: Number($('#luck-week').value) }));
