@@ -30,7 +30,6 @@ for (const t of L.teams) for (const e of t.roster.entries) {
   names[p.id] = p.fullName;
   players[p.id] = { n: p.fullName, t: t.id, slot: slotN[e.lineupSlotId] ?? String(e.lineupSlotId), el: p.eligibleSlots.filter(x => x <= 4).map(x => eligN[x]).join(","), pro: pro[p.proTeamId] || "FA", inj: p.injuryStatus || "ACTIVE", avg: +(a?.appliedAverage || 0).toFixed(1), gp: a?.stats?.["42"] || 0, pavg: +(pr?.appliedAverage || 0).toFixed(1), g: {} };
 }
-const wk1 = mp === 1 ? 1 : 7 * mp - 14; // game log covers this week and last week (Mon-Sun matchups; week 1 = days 1-6)
 // full-strength projection per team per day: best legal lineup from EVERY player rostered that day (IR and injured included)
 // whose NBA team played, by ESPN's season projection per game. Actual minus this = luck, injuries counted as bad luck.
 const proG = {}; P.settings.proTeams.forEach(t => proG[t.id] = t.proGamesByScoringPeriod || {});
@@ -40,24 +39,43 @@ const bestSum = (list) => { const s = list.slice().sort((a, b) => b.v - a.v), m 
   const place = (i, seen) => { for (let k = 0; k < SL.length; k++) { if (seen[k] || !can(i, k)) continue; seen[k] = true; if (m[k] < 0 || place(m[k], seen)) { m[k] = i; return true; } } return false; };
   s.forEach((p, i) => { if (n < SL.length && place(i, [])) { n++; tot += p.v; } }); return Math.round(tot); };
 const tproj = [], ex = {}; // ex: players who were on a roster on a logged day but are not rostered now
-// Settled days older than the game-log window are read from the saved history instead of being fetched again.
+// Settled days (two or more days old) come from the saved history instead of being fetched again:
+// tproj.json holds the full-strength projections, days.json every rostered player's line and who sat out.
 const { existsSync, readFileSync } = await import("node:fs");
 const saved = existsSync("history/tproj.json") ? JSON.parse(readFileSync("history/tproj.json", "utf8")) : [];
 const savedBy = {}; saved.forEach(x => (savedBy[x[0]] = savedBy[x[0]] || []).push(x));
+const cache = existsSync("history/days.json") ? JSON.parse(readFileSync("history/days.json", "utf8")) : { p: {}, days: {} };
+const miss = {}; // games a rostered player sat out while his NBA team played: [team, player, games, projected points lost]
+const useDay = (d, day) => {
+  for (const [pid, pts, slot, tid] of day.log) {
+    const rec = [pts, slot, tid];
+    if (players[pid]) players[pid].g[d] = rec;
+    else { const [n, pr, el, pavg] = cache.p[pid]; (ex[pid] = ex[pid] || { n, pro: pr, el, pavg, g: {} }).g[d] = rec; }
+  }
+  for (const [tid, pid, lost] of day.miss) { const k = tid + ":" + pid; (miss[k] = miss[k] || [tid, pid, 0, 0])[2]++; miss[k][3] += lost; }
+};
 for (let d = 1; d <= sp; d++) {
-  if (d < wk1 && d < sp - 1 && (savedBy[d] || []).length === L.teams.length) { tproj.push(...savedBy[d]); continue; }
-  const D = await j(`${base}?view=mRoster&scoringPeriodId=${d}`);
+  const settled = d < sp - 1;
+  if (settled && cache.days[d] && (savedBy[d] || []).length === L.teams.length) { tproj.push(...savedBy[d]); useDay(d, cache.days[d]); continue; }
+  const D = await j(`${base}?view=mRoster&scoringPeriodId=${d}`), day = { log: [], miss: [] };
   for (const t of D.teams) { const cand = [];
     for (const e of t.roster.entries) {
-      const p = e.playerPoolEntry.player;
-      if (d >= wk1) { const g = (p.stats || []).find(s => s.statSplitTypeId === 5 && s.scoringPeriodId === d && s.statSourceId === 0);
-        if (g) { const rec = [+(g.appliedTotal || 0).toFixed(0), slotN[e.lineupSlotId] ?? "", t.id]; if (players[p.id]) players[p.id].g[d] = rec; else { const pr2 = (p.stats || []).find(s => s.statSplitTypeId === 0 && s.statSourceId === 1 && s.seasonId === SEASON); (ex[p.id] = ex[p.id] || { n: p.fullName, pro: pro[p.proTeamId] || "FA", el: p.eligibleSlots.filter(x => x <= 4).map(x => eligN[x]).join(","), pavg: +(pr2?.appliedAverage || 0).toFixed(1), g: {} }).g[d] = rec; } } }
-      if ((proG[p.proTeamId]?.[d] || []).length) { const pr = (p.stats || []).find(s => s.statSplitTypeId === 0 && s.statSourceId === 1 && s.seasonId === SEASON);
-        if (pr?.appliedAverage) cand.push({ pos: p.eligibleSlots.filter(x => x <= 4).map(x => eligN[x]), v: pr.appliedAverage }); }
+      const p = e.playerPoolEntry.player, pos = p.eligibleSlots.filter(x => x <= 4).map(x => eligN[x]);
+      const g = (p.stats || []).find(s => s.statSplitTypeId === 5 && s.scoringPeriodId === d && s.statSourceId === 0);
+      const pavg = +((p.stats || []).find(s => s.statSplitTypeId === 0 && s.statSourceId === 1 && s.seasonId === SEASON)?.appliedAverage || 0).toFixed(1);
+      const teamPlayed = (proG[p.proTeamId]?.[d] || []).length > 0;
+      cache.p[p.id] = [p.fullName, pro[p.proTeamId] || "FA", pos.join(","), pavg];
+      if (g) day.log.push([p.id, +(g.appliedTotal || 0).toFixed(0), slotN[e.lineupSlotId] ?? "", t.id]);
+      if (d < sp && teamPlayed) { const mn = g?.stats?.["40"]; if (!(g && (mn != null ? mn > 0 : (g.appliedTotal || 0) !== 0))) day.miss.push([t.id, p.id, pavg]); }
+      if (teamPlayed && pavg) cand.push({ pos, v: pavg });
     }
     tproj.push([d, t.id, bestSum(cand)]);
   }
+  useDay(d, day);
+  if (settled) cache.days[d] = day;
 }
+const pog = {}; // NBA games per pro team in the fantasy semifinal (days 133-146) and final (147-160)
+P.settings.proTeams.forEach(t => { const n = (a, b) => { let k = 0; for (let d = a; d <= b; d++) k += (t.proGamesByScoringPeriod?.[d] || []).length; return k; }; pog[t.abbrev] = [n(133, 146), n(147, 160)]; });
 const games = {};
 P.settings.proTeams.forEach(t => { const out = []; for (let d = sp; d <= sp + 14; d++) (t.proGamesByScoringPeriod?.[d] || []).forEach(g => { const home = g.homeProTeamId === t.id; out.push(d + (home ? "v" : "@") + pro[home ? g.awayProTeamId : g.homeProTeamId]); }); games[t.abbrev] = out.join(","); });
 const S = await j(`${base}?view=mScoreboard&view=mMatchup`);
@@ -79,5 +97,5 @@ process.stdout.write(JSON.stringify({ lg: L.settings.name, sp, mp, reg: L.settin
   sched: L.schedule.map(m => [m.matchupPeriodId, m.home?.teamId, m.away?.teamId, m.home?.totalPointsLive ?? m.home?.totalPoints, m.away?.totalPointsLive ?? m.away?.totalPoints]),
   daily,
   pl: Object.entries(players).map(([id, p]) => [+id, p.n, p.t, p.slot, p.el, p.pro, p.inj === "ACTIVE" ? "" : p.inj === "DAY_TO_DAY" ? "DTD" : p.inj, p.avg, p.gp, p.pavg, Object.entries(p.g).filter(([d, g]) => g[0] !== 0 || g[1] !== "IR").map(([d, g]) => d + ":" + g[0] + ":" + g[1] + ":" + g[2]).join("|")]),
-  games, act, names: extra, pool, tproj,
+  games, act, names: extra, pool, tproj, pog, miss: Object.values(miss).map(v => [v[0], v[1], v[2], Math.round(v[3])]), cache,
   ex: Object.entries(ex).map(([id, p]) => [+id, p.n, p.pro, p.el, p.pavg, Object.entries(p.g).filter(([d, g]) => g[0] !== 0 || g[1] !== "IR").map(([d, g]) => d + ":" + g[0] + ":" + g[1] + ":" + g[2]).join("|")]) }));

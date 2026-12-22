@@ -36,6 +36,7 @@
     <button class="fx-tab" role="tab" data-tab="players">Players</button>
     <button class="fx-tab" role="tab" data-tab="moves">Transactions</button>
     <button class="fx-tab" role="tab" data-tab="trends">Trends</button>
+    <button class="fx-tab" role="tab" data-tab="advanced">Advanced stats</button>
   </nav>
 
   <!-- ================= MY TEAM ================= -->
@@ -239,6 +240,12 @@
     <div class="fx-card fx-wide" id="trend-chart"></div>
     <h2 class="fx-sec">Free agents gaining owners</h2>
     <div class="fx-card fx-wide"><p class="fx-note">Change in % owned across ESPN over the last few days, free agents only.</p><div class="fx-tbl-wrap" id="risers"></div></div>
+  </section>
+
+  <!-- ================= ADVANCED STATS ================= -->
+  <section class="fx-page" id="advanced" hidden>
+    <p class="fx-intro">How the season has gone across the league: luck, scoring patterns, roster building and player form. Finished weeks only unless a chart says otherwise. Tap or hover any dot, bar or cell for details. Playoff odds are on the Standings tab.</p>
+    <div id="adv"></div>
   </section>
 </div>
 <script src="d3.min.js"></script>

@@ -30,8 +30,20 @@ meta = [{"league": d["lg"], "today_day": d["sp"], "today": day_date(d["sp"]),
          "regular_weeks": d["reg"], "playoff_teams": d["po"], "pulled_at": fetched, "pulled_label": pulled_label,
          "my_team_id": 2}]
 
+# games a rostered player sat out while his NBA team played (pull field "miss": [team, player, games, est. points])
+miss = d.get("miss")
+miss_team, miss_pl = {}, {}
+for tid, pid, n, lost in (miss or []):
+    a = miss_team.setdefault(tid, [0, 0]); a[0] += n; a[1] += lost
+    miss_pl[(tid, pid)] = n
 teams = [{"team_id": t[0], "team": t[1], "abbrev": t[2], "manager": MANAGERS.get(t[0], ""),
-          "wins": t[3], "losses": t[4], "points_for": t[5]} for t in d["teams"]]
+          "wins": t[3], "losses": t[4], "points_for": t[5],
+          **({"games_missed": miss_team.get(t[0], [0, 0])[0], "pts_missed": miss_team.get(t[0], [0, 0])[1]} if miss is not None else {})}
+         for t in d["teams"]]
+pog = d.get("pog")  # NBA games per pro team in the fantasy semifinal / final windows
+def po_fields(pro):
+    if pog is None: return {}
+    a = pog.get(pro, [0, 0]); return {"po_semi": a[0], "po_final": a[1]}
 
 matchups = []
 for wk, h, a, hs, as_ in d["sched"]:
@@ -46,7 +58,8 @@ players, log = [], []
 for pid, name, tid, slot, el, pro, inj, avg, gp, pavg, g in d["pl"]:
     players.append({"player_id": pid, "player": name, "team_id": tid, "slot": slot,
                     "positions": el, "nba_team": pro, "status": inj or "Healthy",
-                    "avg": avg, "games_played": gp, "proj_avg": pavg})
+                    "avg": avg, "games_played": gp, "proj_avg": pavg, **po_fields(pro),
+                    **({"games_missed": miss_pl.get((tid, pid), 0)} if miss is not None else {})})
     for part in filter(None, g.split("|")):
         bits = part.split(":")      # day:pts:slot[:team that day]
         sp, pts, s = bits[:3]
@@ -111,7 +124,7 @@ for row in d.get("pool", []):
                  "pts": pts, "reb": reb, "ast": ast, "stl": stl, "blk": blk, "tpm": tpm, "tov": tov,
                  "min": mins, "fg_pct": fgp,
                  "proj_pts": p_pts, "proj_reb": p_reb, "proj_ast": p_ast, "proj_stl": p_stl, "proj_blk": p_blk,
-                 "proj_tpm": p_tpm, "proj_tov": p_tov, "proj_min": p_min})
+                 "proj_tpm": p_tpm, "proj_tov": p_tov, "proj_min": p_min, **po_fields(pro)})
     for part in filter(None, g.split("|")):
         sp, fp, mn = part.split(":")
         if int(mn) <= 0:

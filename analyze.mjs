@@ -15,7 +15,7 @@ const ev = {};
 const evOf = p => {
   const g = (gamesBy[p.player_id] || []).sort((a, b) => a.day - b.day).slice(-5).map(x => x.fpts);
   const l5 = median(g);
-  return { ev: +expected(p, l5).toFixed(1), l5: l5 == null ? null : +l5.toFixed(1) };
+  return { ev: +expected(p, avgOf(g)).toFixed(1), l5: l5 == null ? null : +l5.toFixed(1) };
 };
 pool.forEach(p => ev[p.player_id] = evOf(p));
 players.forEach(p => { if (!ev[p.player_id]) ev[p.player_id] = evOf(p); });
@@ -127,4 +127,8 @@ if (!hist.days.some(d => d.date === meta.today)) {
   console.log("history: added", meta.today);
 }
 writeFileSync(`${dataDir}/history.json`, JSON.stringify(hist));
+if (rawPath && existsSync(rawPath)) { // settled days' player lines, so later pulls don't fetch the whole season again
+  const { cache } = JSON.parse(readFileSync(rawPath, "utf8")), cp = `${histDir}/days.json`;
+  if (cache && (!existsSync(cp) || Object.keys(JSON.parse(readFileSync(cp, "utf8")).days).length !== Object.keys(cache.days).length)) writeFileSync(cp, JSON.stringify(cache));
+}
 console.log("derived ok;", derived.teams.map(t => `${T[t.team_id].abbrev} ${Math.round(t.playoff * 100)}%`).join(", "));

@@ -32,7 +32,7 @@ const meta = () => (DATA.meta ? DATA.meta[0] : null);
 const MY = () => (meta() ? meta().my_team_id : 2);
 const PINFO = () => PINFO_M;
 const r1 = x => (x == null || isNaN(x) ? null : Math.round(x * 10) / 10);
-const val = p => EVM.get(p.player_id)?.ev ?? p.proj_avg ?? p.avg ?? 0; // expected points per game (season avg blended with median of last 5)
+const val = p => EVM.get(p.player_id)?.ev ?? p.proj_avg ?? p.avg ?? 0; // expected points per game (season average, ESPN projection and last 5 games; see lib.js)
 const med5 = pid => EVM.get(pid)?.l5 ?? null;
 const aw = p => (p.slot === 'IR' || p.status === 'OUT' ? 0 : p.status === 'DTD' ? 0.75 : 1); // how much of him counts right now
 const plays = (nba, d) => GAMES.has(nba + '|' + d);
@@ -266,11 +266,12 @@ function teamDot(id) { const i = document.createElement('i'); i.className = 'fx-
 function teamCell(name, id, cls) { const td = txt('td', null, 'fx-tc' + (cls ? ' ' + cls : '')); td.append(teamDot(id), txt('span', name)); return td; }
 
 // ---------- tabs ----------
-const TABS = ['me', 'week', 'stream', 'trade', 'standings', 'teams', 'players', 'moves', 'trends'];
+const TABS = ['me', 'week', 'stream', 'trade', 'standings', 'teams', 'players', 'moves', 'trends', 'advanced'];
 let INLINE = null; // open in-place player detail: { pid, scope }
 let tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'me';
 function showTab(t) {
   if (INLINE && t !== tab) { closeInline(); INLINE = null; }
+  if (t !== tab) { closeBig(); delete PARAMS.big; }
   tab = t; history.replaceState(null, '', '#' + t);
   document.querySelectorAll('.fx-tab').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t ? 'true' : 'false'));
   TABS.forEach(id => { document.getElementById(id).hidden = id !== t; });
@@ -353,7 +354,7 @@ function rosterTable(host, tid) {
   host.replaceChildren();
   const rk = new Map(rows('rankings').map(r => [r.player_id, r]));
   const { table, tbody } = makeTable([['slot', 'Slot'], ['player', 'Player'], ['positions', 'Pos'], ['nba_team', 'NBA'], ['status', 'Status'], ['week_pts', 'This week', 'num'], ['last_pts', 'Last', 'num'],
-    ['last5', 'Last 5 games (pts / min)'], ['avg', 'Avg', 'num'], ['med5', 'Med 5', 'num', 'Median of the last 5 games'], ['proj_avg', 'Proj', 'num'], ['exp', 'Exp', 'num', 'Expected points per game used in every projection'],
+    ['last5', 'Last 5 games (pts / min)'], ['avg', 'Avg', 'num'], ['med5', 'Med 5', 'num', 'Median of the last 5 games'], ['proj_avg', 'Proj', 'num'], ['exp', 'Exp', 'num', 'Expected points per game used in every projection: 50% season average, 30% ESPN projection, 20% last 5 games'],
     ['diff_avg', '+/− per game', 'num'], ['diff_total', '+/− season', 'num'], ['games_played', 'GP', 'num'], ['games_left', 'Games left (wk)', 'num'], ['next_games', 'Next games'],
     ['min', 'MIN', 'num'], ['min_l5', 'MIN last 5', 'num'], ['fpm', 'Pts/min', 'num'], ['pts', 'PTS', 'num'], ['reb', 'REB', 'num'], ['ast', 'AST', 'num'], ['stl', 'STL', 'num'],
     ['blk', 'BLK', 'num'], ['tpm', '3PM', 'num'], ['tov', 'TO', 'num'], ['fg_pct', 'FG%', 'num'], ['pct_owned', 'Own %', 'num']]);
@@ -687,78 +688,10 @@ function cumChart(host, ids, names, cols, days, val2, m) {
     .on('pointerleave', () => { tip.style.opacity = 0; cross.attr('visibility', 'hidden'); });
 }
 
-// ---------- season trend ----------
-function seasonTrend(host, tid) {
-  host.replaceChildren();
-  const cur = meta().week, all = rows('matchups').filter(r => r.week >= 1 && r.week <= cur && r.opp_id != null);
-  const weeks = [...new Set(all.map(r => r.week))].sort((a, b) => a - b);
-  if (!weeks.length) { host.append(txt('p', 'No weeks played yet.', 'fx-note')); return; }
-  const done = w => w < cur, nTeams = new Set(all.map(r => r.team_id)).size;
-  const mine = weeks.map(w => {
-    const wk = all.filter(x => x.week === w), r = wk.find(x => x.team_id === tid) || {}, pts = wk.map(x => x.pts);
-    const beat = pts.filter(p => p < r.pts).length, tie = pts.filter(p => p === r.pts).length - 1, res = r.pts > r.opp_pts ? 'W' : r.pts < r.opp_pts ? 'L' : 'T';
-    return { w, pts: r.pts || 0, opp: r.opp_pts || 0, opp_id: r.opp_id, done: done(w), avg: d3.mean(pts), lo: d3.min(pts), hi: d3.max(pts), rank: 1 + pts.filter(p => p > r.pts).length, n: pts.length, beat, lost: pts.length - 1 - beat - tie, res };
-  });
-  const fin = mine.filter(d => d.done), live = mine.find(d => !d.done), sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + f0(Math.abs(Math.round(v)));
-  const resWord = d => (d.done ? { W: 'Won', L: 'Lost', T: 'Tied' }[d.res] : { W: 'Leading', L: 'Trailing', T: 'Tied' }[d.res]);
-  const wins = fin.filter(d => d.res === 'W').length, losses = fin.filter(d => d.res === 'L').length, apW = d3.sum(fin, d => d.beat), apL = d3.sum(fin, d => d.lost), luck = wins - d3.sum(fin, d => d.beat / (d.n - 1));
-  const leagueAvg = key => { const mm = new Map(); all.filter(r => done(r.week)).forEach(r => mm.set(r.team_id, [...(mm.get(r.team_id) || []), r[key]])); return [...mm].map(([t, a]) => [t, d3.mean(a)]).sort((p, q) => q[1] - p[1]); };
-  const rk = key => leagueAvg(key).findIndex(([t]) => t === tid) + 1;
-  let streak = ''; for (let i = fin.length - 1; i >= 0; i--) { if (!streak || fin[i].res === streak[0]) streak += fin[i].res; else break; }
-  const best = fin.length ? fin.reduce((a, b) => (b.pts > a.pts ? b : a)) : null, worst = fin.length ? fin.reduce((a, b) => (b.pts < a.pts ? b : a)) : null;
-  const tiles = txt('div', null, 'fx-tr-tiles');
-  const tileT = (label, v, sub, cls, title) => { const d = txt('div', null, 'fx-tr-tile'); if (title) d.title = title; d.append(txt('span', label, 'l'), txt('b', v, cls || ''), txt('span', sub || '', 'd')); tiles.append(d); };
-  if (live) tileT('This week', f0(live.pts) + '–' + f0(live.opp), resWord(live) + ' vs ' + teamName(live.opp_id), live.res === 'W' ? 'up' : live.res === 'L' ? 'down' : '');
-  if (fin.length) {
-    tileT('Record', wins + '–' + losses, streak ? 'Streak ' + streak.length + streak[0] : '', '', 'Finished weeks only');
-    tileT('Points / week', f0(Math.round(d3.mean(fin, d => d.pts))), '#' + rk('pts') + ' of ' + nTeams);
-    tileT('Against / week', f0(Math.round(d3.mean(fin, d => d.opp))), '#' + rk('opp_pts') + ' most faced', '', 'How much opponents scored. #1 = toughest schedule so far');
-    tileT('All-play', apW + '–' + apL, 'Luck ' + (luck >= 0 ? '+' : '−') + Math.abs(luck).toFixed(1) + ' wins', '', 'Record vs every team every week. Luck = real wins minus that');
-    tileT('Best week', f0(best.pts), 'Week ' + best.w);
-    if (fin.length > 1) tileT('Worst week', f0(worst.pts), 'Week ' + worst.w);
-  }
-  host.append(tiles);
-  const head = txt('div', null, 'fx-tr-head'); head.append(txt('h3', 'Points per week', 'fx-ct'));
-  const leg = txt('div', null, 'fx-legend'), col = ftCol(tid);
-  const sw = (css, label) => { const s = txt('span'); const i = document.createElement('i'); i.style.cssText = css; s.append(i, label); leg.append(s); };
-  sw(`background:${col};height:3px;width:16px;border-radius:2px`, teamName(tid)); sw('border-top:2px dashed var(--color-fg-muted);width:16px', 'League avg'); sw('background:var(--chart-grid);width:14px;height:10px;border-radius:2px', 'League range');
-  sw('width:10px;height:10px;border-radius:50%;background:var(--color-ok)', 'Win'); sw('width:10px;height:10px;border-radius:50%;background:var(--color-bad)', 'Loss');
-  if (live) sw(`width:8px;height:8px;border-radius:50%;border:2px solid ${col};background:var(--color-panel)`, 'This week so far');
-  head.append(leg); host.append(head);
-  const box = txt('div', null, 'fx-chart fx-trend'); host.append(box);
-  const W = Math.max(300, box.clientWidth || host.clientWidth - 40), H = 240, mg = { t: 24, r: 16, b: 28, l: 44 };
-  const pad = Math.min(60, (W - mg.l - mg.r) / (weeks.length * 2)), x = d3.scalePoint(weeks, [mg.l + pad, W - mg.r - pad]);
-  const hi = d3.max(mine, d => Math.max(d.hi, d.pts)), lo = d3.min(mine, d => Math.min(d.lo, d.pts)), y = d3.scaleLinear([Math.max(0, lo - (hi - lo) * 0.15 - 40), hi + (hi - lo) * 0.1 + 40], [H - mg.b, mg.t]).nice(4);
-  const svg = d3.select(box).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img').attr('aria-label', 'Points per week for ' + teamName(tid));
-  const cap = sel => sel.attr('fill', 'var(--color-fg-muted)').style('font-size', '11px');
-  svg.append('g').selectAll('line').data(y.ticks(4)).join('line').attr('x1', mg.l).attr('x2', W - mg.r).attr('y1', d => y(d)).attr('y2', d => y(d)).attr('stroke', 'var(--chart-grid)');
-  cap(svg.append('g').selectAll('text').data(y.ticks(4)).join('text').attr('x', mg.l - 8).attr('y', d => y(d)).attr('dy', '0.32em').attr('text-anchor', 'end').text(f0));
-  cap(svg.append('g').selectAll('text').data(weeks).join('text').attr('x', w => x(w)).attr('y', H - 8).attr('text-anchor', 'middle').text(w => 'Week ' + w));
-  if (weeks.length > 1) svg.append('path').attr('d', d3.area().x(d => x(d.w)).y0(d => y(d.lo)).y1(d => y(d.hi))(mine)).attr('fill', 'var(--chart-grid)').attr('opacity', 0.8);
-  const line = d3.line().x(d => x(d.w)).y(d => y(d.v));
-  svg.append('path').attr('d', line(mine.map(d => ({ w: d.w, v: d.avg })))).attr('fill', 'none').attr('stroke', 'var(--color-fg-muted)').attr('stroke-width', 1.5).attr('stroke-dasharray', '4 4');
-  const lastDone = fin[fin.length - 1];
-  if (fin.length > 1) svg.append('path').attr('d', line(fin.map(d => ({ w: d.w, v: d.pts })))).attr('fill', 'none').attr('stroke', col).attr('stroke-width', 2.5);
-  if (live && lastDone) svg.append('path').attr('d', line([{ w: lastDone.w, v: lastDone.pts }, { w: live.w, v: live.pts }])).attr('fill', 'none').attr('stroke', col).attr('stroke-width', 2).attr('stroke-dasharray', '3 4').attr('opacity', 0.8);
-  svg.append('g').selectAll('circle').data(mine).join('circle').attr('cx', d => x(d.w)).attr('cy', d => y(d.pts)).attr('r', d => (d.done ? 6 : 5))
-    .attr('fill', d => (!d.done ? 'var(--color-panel)' : d.res === 'W' ? 'var(--color-ok)' : d.res === 'L' ? 'var(--color-bad)' : 'var(--color-fg-muted)')).attr('stroke', d => (d.done ? 'var(--color-panel)' : col)).attr('stroke-width', 2);
-  svg.append('g').selectAll('text').data(mine).join('text').attr('x', d => x(d.w)).attr('y', d => y(d.pts) - 12).attr('text-anchor', 'middle').attr('fill', 'var(--color-fg)').style('font-size', '11.5px').style('font-weight', 600).text(d => f0(d.pts));
-  const tip = txt('div', null, 'fx-tip'); box.append(tip);
-  const step = weeks.length > 1 ? x.step() : W;
-  svg.append('g').selectAll('rect').data(mine).join('rect').attr('x', d => x(d.w) - step / 2).attr('width', step).attr('y', 0).attr('height', H).attr('fill', 'transparent')
-    .on('pointermove pointerdown', (ev, d) => { tip.replaceChildren(txt('div', 'Week ' + d.w + ' vs ' + teamName(d.opp_id) + (d.done ? '' : ' · so far'), 'd'), txt('div', f0(d.pts) + '–' + f0(d.opp) + ' · ' + resWord(d) + ' by ' + f0(Math.abs(Math.round(d.pts - d.opp)))), txt('div', '#' + d.rank + ' of ' + d.n + ' · league avg ' + f0(Math.round(d.avg)) + ' (' + sgn(d.pts - d.avg) + ')', 'd')); placeTip(tip, box, ev); })
-    .on('pointerleave', () => { tip.style.opacity = 0; });
-  host.append(txt('h3', 'Week by week', 'fx-ct'));
-  const { table, tbody } = makeTable([['week', 'Wk', 'num'], ['opp', 'Opponent'], ['score', 'Score', 'num'], ['res', 'Result'], ['rank', 'Rank', 'num'], ['allplay', 'All-play', 'num'], ['vsavg', 'vs avg', 'num']]);
-  table.classList.add('fx-tr-tbl');
-  mine.slice().reverse().forEach(d => {
-    const tr = document.createElement('tr'), rtd = txt('td'); rtd.append(txt('span', d.done ? d.res : 'Live', 'fx-res ' + (d.done ? d.res : 'live')), txt('span', ' ' + sgn(d.pts - d.opp), 'fx-note-i'));
-    tr.append(txt('td', String(d.w), 'num'), teamCell(teamName(d.opp_id), d.opp_id), txt('td', f0(d.pts) + '–' + f0(d.opp), 'num'), rtd, txt('td', d.rank + '/' + d.n, 'num'), txt('td', d.beat + '–' + d.lost, 'num'), txt('td', sgn(d.pts - d.avg), 'num ' + (d.pts > d.avg ? 'up' : d.pts < d.avg ? 'down' : '')));
-    tbody.append(tr);
-  });
-  const wrap = txt('div', null, 'fx-tbl-wrap'); wrap.append(table); host.append(wrap);
-  host.append(txt('p', 'All-play = record if this team played all ' + (nTeams - 1) + ' others every week. This week is in progress and not counted in the tiles.', 'fx-note'));
-}
+// ---------- season trend & advanced stats (advanced.js) ----------
+const { default: makeAdvanced } = await import('./advanced.js' + new URL(import.meta.url).search);
+const { drawAdvanced, seasonTrend } = makeAdvanced({ rows, meta, MY, P, setParams, txt, makeTable, teamCell, teamName, ftCol, dayLbl, bestLineup, effDay: t => effDay(t) });
+const closeBig = () => { document.querySelectorAll('body > .fx-trend-wrap.fx-big').forEach(e => e.remove()); document.documentElement.style.overflow = ''; };
 
 // ---------- MY TEAM ----------
 function drawMe() {
@@ -996,7 +929,7 @@ function drawStandings() {
 }
 
 // ---------- TEAMS ----------
-$('#team-sel').addEventListener('change', () => setParams({ team: Number($('#team-sel').value), tday: null }));
+$('#team-sel').addEventListener('change', () => setParams({ team: Number($('#team-sel').value), tday: null, cmp: null, oppx: null }));
 function drawTeams() {
   const sel = $('#team-sel');
   if (sel.options.length !== rows('teams').length) sel.replaceChildren(...rows('teams').slice().sort((a, b) => (b.team_id === MY()) - (a.team_id === MY()) || a.team.localeCompare(b.team)).map(t => new Option(t.team + ' (' + t.manager + ')', t.team_id)));
@@ -1164,6 +1097,7 @@ document.addEventListener('click', ev => {
 document.addEventListener('keydown', ev => {
   if (ev.key !== 'Escape') return;
   if (INLINE) { closeInline(); INLINE = null; }
+  if (P().big) { setParams({ big: null }); return; }
   const p = P(); if (p.myday != null || p.mday != null || p.tday != null || p.player != null) setParams({ myday: null, mday: null, tday: null, player: null });
 });
 
@@ -1180,7 +1114,8 @@ function draw() {
   stamp();
   const scrollY = window.scrollY;
   GBY = null;
-  ({ me: drawMe, week: drawWeek, stream: drawStream, trade: drawTrade, standings: drawStandings, teams: drawTeams, players: drawPlayers, moves: drawMoves, trends: drawTrends })[tab]();
+  if (tab !== 'me' && tab !== 'teams') closeBig();
+  ({ me: drawMe, week: drawWeek, stream: drawStream, trade: drawTrade, standings: drawStandings, teams: drawTeams, players: drawPlayers, moves: drawMoves, trends: drawTrends, advanced: drawAdvanced })[tab]();
   applyRosterView(); applySorts(); reopenInline();
   window.scrollTo(0, scrollY);
 }
