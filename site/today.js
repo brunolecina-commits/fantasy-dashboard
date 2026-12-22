@@ -57,7 +57,7 @@ export function bestSwaps(ctx) {
 }
 
 export default function (env) {
-  const { d3, rows, meta, MY, txt, tile, makeTable, nameCell, dayLbl, plays, val, aw, isC, bestLineup, lineupSum, projDay, teamName, r1, openPlayer, status, tipOf, limits } = env;
+  const { d3, rows, meta, MY, txt, tile, makeTable, nameCell, dayLbl, plays, val, aw, isC, bestLineup, lineupSum, projDay, teamName, r1, openPlayer, status, tipOf, riseTag, rising, limits } = env;
   const cache = { key: null, swaps: null };
   const clock = ms => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Toronto' });
   const word = s => ({ OUT: 'out', DTD: 'day-to-day', Healthy: 'healthy' }[s] || s.toLowerCase());
@@ -117,16 +117,19 @@ export default function (env) {
       const hurt = rows('players').filter(p => p.team_id === id && bad(p.status)).sort((x, y) => val(y) - val(x)); const p = txt('p', null, 'fx-hurt'); p.append(txt('b', label + ' now: '), hurt.length ? hurt.map(x => x.player + ' (' + word(x.status) + ')').join(', ') : 'everyone healthy'); b.append(p); });
 
     // ---- add/drop ----
+    const up = rising().slice(0, 4);
+    if (up.length) { const p = txt('p', null, 'fx-hurt'); p.append(txt('b', 'Free agents with rising minutes: '), up.map(r => r.p.player + ' (' + Math.round(r.m3) + ' min' + (r.up == null ? '' : ', up ' + Math.round(r.up)) + ')').join(', ') + '. Full list on the Streaming tab.'); b.append(p); }
     const c = txt('div', null, 'fx-today-add'); host.append(c); c.append(txt('h3', 'Best add/drop right now', 'fx-ct'));
     if (left <= 0) { c.append(txt('p', 'You have used all ' + limits.adds + ' adds this week. They reset Monday.', 'fx-note')); return; }
     const key = m.pulled_at + '|' + locked;
-    if (cache.key !== key) { cache.key = key; const ctx = { mine, free: rows('player_pool').filter(p => !p.team_id), plays, val, aw, bestSum: lineupSum, isC, from: locked ? m.today_day + 1 : m.today_day, weekEnd: m.week_end_day, canToday: !locked, today: m.today_day, rosterMax: limits.roster, centerMax: limits.centers }; cache.act = activate(ctx); cache.swaps = bestSwaps({ ...ctx, mine: cache.act.mine }); }
+    if (cache.key !== key) { cache.key = key; const ctx = { mine, free: rows('player_pool').filter(p => !p.team_id && p.status !== 'OUT').sort((x, y) => val(y) - val(x)).slice(0, 80), plays, val, aw, bestSum: lineupSum, isC, from: locked ? m.today_day + 1 : m.today_day, weekEnd: m.week_end_day, canToday: !locked, today: m.today_day, rosterMax: limits.roster, centerMax: limits.centers }; cache.act = activate(ctx); cache.swaps = bestSwaps({ ...ctx, mine: cache.act.mine }); }
     cache.act.steps.forEach(s => c.append(txt('p', 'First: ' + s.player.player + ' is on IR but no longer listed as out, so ESPN blocks your adds. ' + (s.stuck ? 'Move him off IR or drop him.' : 'Move him off IR' + (s.drop ? ' and drop ' + s.drop.player + ' to make room' : '') + ' (' + (s.gain >= 0 ? '+' : '−') + Math.abs(Math.round(s.gain)) + ' through next week, no add used). The swaps below assume you did that.'), 'fx-warn-line')));
     const list = cache.swaps.slice(0, 6), sg = v => (Math.round(v) > 0 ? '+' : Math.round(v) < 0 ? '−' : '') + Math.abs(Math.round(v));
-    if (!list.length) { c.append(txt('p', 'No free agent in the top 60 improves your lineup through next week. Keep the add.', 'fx-note')); return; }
+    if (!list.length) { c.append(txt('p', 'No free agent improves your lineup through next week. Keep the add.', 'fx-note')); return; }
     const { table, tbody } = makeTable([['player', 'Add'], ['drop', 'Drop'], ['tot', 'Total', 'num'], ['now', 'This week', 'num'], ['next', 'Next week', 'num'], ['exp', 'Expected', 'num']]); table.classList.add('fx-click');
     list.forEach(r => { const tr = document.createElement('tr'); tr.dataset.pid = r.add.player_id;
-      tr.append(nameCell(r.add.player, r.add.nba_team, r.add.status, r.add.positions + ' · ' + r.add.nba_team + (r.add.fantasy_team === 'Waivers' ? ' · waivers' : '')), r.drop ? nameCell(r.drop.player, r.drop.nba_team, r.drop.status, 'Expected ' + r1(val(r.drop))) : txt('td', 'Nobody (open spot)', 'muted'),
+      const sub = txt('span', r.add.positions + ' · ' + r.add.nba_team + (r.add.fantasy_team === 'Waivers' ? ' · waivers' : ''), 'sub'), tag = riseTag(r.add); if (tag) sub.append(tag);
+      tr.append(nameCell(r.add.player, r.add.nba_team, r.add.status, sub), r.drop ? nameCell(r.drop.player, r.drop.nba_team, r.drop.status, 'Expected ' + r1(val(r.drop))) : txt('td', 'Nobody (open spot)', 'muted'),
         txt('td', sg(r.now + r.next), 'num up'), txt('td', sg(r.now), 'num'), txt('td', sg(r.next), 'num'), txt('td', String(r1(val(r.add))), 'num')); tbody.append(tr); });
     const w = txt('div', null, 'fx-tbl-wrap'); w.append(table); c.append(w);
     c.append(txt('p', 'Points added to your best lineup after the drop, one swap at a time' + (locked ? ', starting tomorrow since today is locked' : '') + '. It never suggests dropping someone clearly better per game than the player you add. The gains don\'t add up if you make several. Waiver players are counted from tomorrow.', 'fx-note'));

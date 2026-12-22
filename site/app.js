@@ -23,7 +23,7 @@ const lineupSum = list => d3.sum(bestLineup(list), p => p.v);
 // ---------- data & state ----------
 const FILES = ['meta', 'teams', 'matchups', 'daily', 'players', 'game_log', 'nba_schedule', 'activity', 'player_pool', 'player_games', 'derived', 'history', 'status'];
 let RAW = {}, DATA = {}, DER = { teams: [], ev: {} }, HIST = { days: [], owned: {} };
-let EVM = new Map(), DM = new Map(), PINFO_M = new Map(), GAMES = new Set();
+let EVM = new Map(), DM = new Map(), PINFO_M = new Map(), GAMES = new Set(), RISE = new Map();
 const PARAMS = {};
 const P = () => PARAMS;
 function setParams(o) { for (const [k, v] of Object.entries(o)) { if (v == null) delete PARAMS[k]; else PARAMS[k] = v; } draw(); }
@@ -58,7 +58,7 @@ function compute() {
   GAMES = new Set(rows('nba_schedule').map(g => g.nba_team + '|' + g.day));
   DATA.week_board = cWeekBoard(); DATA.standings = cStandings(); DATA.roster = cRoster(); DATA.season_sched = cSeasonSched();
   DATA.games_by_team = cGames(); DATA.moves = cMoves(); DATA.rankings = cRankings(); DATA.day_scores = cDayScores();
-  DATA.proj_daily = cProjDaily(); DATA.team_power = cTeamPower(); DATA.team_luck = cLuck(); DATA.stream_days = cStreamDays();
+  DATA.proj_daily = cProjDaily(); DATA.team_power = cTeamPower(); DATA.team_luck = cLuck(); DATA.stream_days = cStreamDays(); DATA.rising = cRising(); RISE = new Map(DATA.rising.map(r => [r.p.player_id, r]));
 }
 
 // ---------- calcs ----------
@@ -136,6 +136,31 @@ function cRankings() {
     days.forEach(d => { const g = gs.find(x => x.day === d); row['d_' + d] = g && proj ? sgnS(g.fpts - proj) : ''; });
     return row;
   });
+}
+// Minutes jump: last 3 games against his earlier games this season. In this season's games, a 6+ minute jump kept about two thirds of
+// itself in the next game and he beat his average by about 2.5 points (39 cases), so it is shown as a flag and does not change Exp.
+function cRising() {
+  const m = meta(), byP = d3.group(rows('player_games'), g => g.player_id), seq = id => (byP.get(id) || []).slice().sort((a, b) => a.day - b.day);
+  const hurt = rows('player_pool').filter(p => p.status === 'OUT' && p.min >= 20).map(p => ({ p, last: seq(p.player_id).at(-1)?.day ?? 0 })).filter(x => x.last >= m.today_day - 14);
+  return rows('player_pool').filter(p => p.status !== 'OUT' && p.min).map(p => {
+    const l3 = seq(p.player_id).slice(-3); if (l3.length < 3 || l3[2].day < m.today_day - 8) return null;
+    const m3 = d3.mean(l3, g => g.min), few = p.games_played < 6, base = few ? null : (p.min * p.games_played - 3 * m3) / (p.games_played - 3);
+    if (few ? m3 < 24 : m3 < 20 || m3 - base < 6) return null;
+    return { p, m3, base, up: few ? null : m3 - base, p3: d3.mean(l3, g => g.fpts), hold: p.avg / p.min * m3, out: hurt.filter(x => x.p.nba_team === p.nba_team).map(x => x.p.player) };
+  }).filter(Boolean).sort((a, b) => b.hold - a.hold);
+}
+const riseTag = p => { const r = RISE.get(p.player_id); if (!r) return null; const t = txt('span', r.up == null ? 'Big minutes' : '+' + Math.round(r.up) + ' min', 'fx-tag rise'); t.title = 'Last 3 games: ' + Math.round(r.m3) + ' minutes' + (r.base == null ? '' : ', up from ' + Math.round(r.base)); return t; };
+function drawRising(host, limit) {
+  const m = meta(), own = Object.keys(HIST.owned || {}).sort(), old = HIST.owned?.[own[Math.max(0, own.length - 4)]] || {}, cnt = (nba, a, b) => rows('nba_schedule').filter(g => g.nba_team === nba && g.day >= a && g.day <= b).length;
+  const list = rows('rising').filter(r => !r.p.team_id).slice(0, limit); host.replaceChildren();
+  if (!list.length) { host.append(txt('p', 'No free agent\'s minutes have jumped lately.', 'fx-note')); return; }
+  const { table, tbody } = makeTable([['player', 'Player'], ['m3', 'Min last 3', 'num'], ['up', 'Change', 'num', 'Against his earlier games this season'], ['p3', 'Pts last 3', 'num'], ['exp', 'Expected', 'num'], ['hold', 'If minutes hold', 'num', 'His season points per minute times his last-3 minutes'], ['out', 'Teammates recently out'], ['last5', 'Last 5 games (pts / min)'], ['own', 'Own %', 'num'], ['g', 'Games this wk · next', 'num']]); table.classList.add('fx-click');
+  list.forEach(r => { const p = r.p, tr = document.createElement('tr'), ch = old[p.player_id] == null ? null : p.pct_owned - old[p.player_id]; tr.dataset.pid = p.player_id;
+    const oc = txt('td', String(p.pct_owned), 'num'); if (ch != null && ch >= 1) oc.append(txt('span', ' +' + Math.round(ch), 'up'));
+    tr.append(nameCell(p.player, p.nba_team, p.status, p.positions + ' · ' + p.nba_team + (p.fantasy_team === 'Waivers' ? ' · waivers' : '')), txt('td', r.m3.toFixed(0), 'num'), txt('td', r.up == null ? 'new' : '+' + r.up.toFixed(0), 'num up'), txt('td', r.p3.toFixed(1), 'num'), txt('td', dash0(r1(val(p))), 'num'), txt('td', r.hold.toFixed(1), 'num'),
+      txt('td', r.out.join(', ') || '–', 'muted'), lastGames(txt('td'), gamesOf(p.player_id), 5), oc, txt('td', cnt(p.nba_team, m.today_day, m.week_end_day) + ' · ' + cnt(p.nba_team, m.week_end_day + 1, m.week_end_day + 7), 'num')); tbody.append(tr); });
+  table.addEventListener('click', e => { if (e.target.closest('.fx-inline')) return; const tr = e.target.closest('tbody tr[data-pid]'); if (tr) openPlayer(Number(tr.dataset.pid), tr); });
+  host.append(table);
 }
 function cDayScores() {
   const p = new Map(rows('players').map(x => [x.player_id, x])), playedSet = new Set(rows('player_games').map(g => g.player_id + '-' + g.day));
@@ -697,7 +722,7 @@ const closeBig = () => { document.querySelectorAll('body > .fx-trend-wrap.fx-big
 
 // ---------- today (today.js) ----------
 const { default: makeToday } = await import('./today.js' + new URL(import.meta.url).search);
-const drawToday = makeToday({ d3, rows, meta, MY, txt, tile, makeTable, nameCell, dayLbl, plays, val, aw, isC, bestLineup, lineupSum, teamName, r1, openPlayer, tipOf, status: () => RAW.status,
+const drawToday = makeToday({ d3, rows, meta, MY, txt, tile, makeTable, nameCell, dayLbl, plays, val, aw, isC, bestLineup, lineupSum, teamName, r1, openPlayer, tipOf, riseTag, status: () => RAW.status, rising: () => rows('rising').filter(r => !r.p.team_id),
   projDay: (tid, d) => lineupSum(rows('players').filter(p => p.team_id === tid && aw(p) > 0 && plays(p.nba_team, d)).map(p => ({ positions: p.positions, v: val(p) * aw(p) }))), limits: { adds: ADD_LIMIT, roster: ROSTER_MAX, centers: CENTER_MAX } });
 
 // ---------- MY TEAM ----------
@@ -808,13 +833,15 @@ function drawStream() {
     fa.forEach(r => {
       const tr = document.createElement('tr'); tr.dataset.pid = r.p.player_id; if (r.capped) tr.className = 'climit';
       const sub = txt('span', null, 'sub'); sub.append(r.p.positions + ' · ' + r.p.nba_team + (r.p.fantasy_team === 'Waivers' ? ' · waivers' : ''));
-      if (r.spike) sub.append(txt('span', 'Spike', 'fx-tag spike')); if (r.capped) sub.append(txt('span', 'C limit', 'fx-tag'));
+      if (r.spike) sub.append(txt('span', 'Spike', 'fx-tag spike')); if (r.capped) sub.append(txt('span', 'C limit', 'fx-tag')); { const t = riseTag(r.p); if (t) sub.append(t); }
       tr.append(nameCell(r.p.player, r.p.nba_team, r.p.status, sub), txt('td', '+' + Math.round(r.gain), 'num'), txt('td', String(r.fills), 'num'), txt('td', String(r.g), 'num'), txt('td', r.days, 'muted'),
         txt('td', dash0(r1(val(r.p))), 'num'), txt('td', dash0(r.p.avg), 'num'), txt('td', dash0(r1(med5(r.p.player_id))), 'num'), lastGames(txt('td'), gamesOf(r.p.player_id), 5), txt('td', dash0(r.p.pct_owned), 'num'));
       tbody.append(tr);
     });
     table.addEventListener('click', e => { if (e.target.closest('.fx-inline')) return; const tr = e.target.closest('tbody tr[data-pid]'); if (tr) openPlayer(Number(tr.dataset.pid), tr); });
     bh.append(table); if (!fa.length) bh.append(txt('p', 'No free agents play in this window.', 'fx-note')); }
+
+  drawRising($('#st-rise'), 25);
 
   // who to drop
   const xd = d3.range(m.today_day + (today ? 0 : 1), m.week_end_day + 8), dayList = new Map(xd.map(d => [d, mine.filter(p => plays(p.nba_team, d))]));

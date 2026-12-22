@@ -108,7 +108,7 @@
     <div id="st-alert"></div>
     <div class="fx-card fx-wide fx-hero" id="st-status"></div>
     <nav class="fx-jump" aria-label="On this page">
-      <button data-jump="st-days-h">Open spots by day</button><button data-jump="st-best-h">Best pickups</button><button data-jump="st-drop-h">Who to drop</button><button data-jump="st-mine-h">On my roster</button><button data-jump="st-cut-h">Dropped</button>
+      <button data-jump="st-days-h">Open spots by day</button><button data-jump="st-best-h">Best pickups</button><button data-jump="st-rise-h">Rising minutes</button><button data-jump="st-drop-h">Who to drop</button><button data-jump="st-mine-h">On my roster</button><button data-jump="st-cut-h">Dropped</button>
     </nav>
 
     <h2 class="fx-sec" id="st-days-h">Open spots by day</h2>
@@ -122,6 +122,12 @@
       <div class="fx-ctl" id="st-ctl"></div>
       <p class="fx-note" id="st-best-note"></p>
       <div class="fx-tbl-wrap" id="st-best"></div>
+    </div>
+
+    <h2 class="fx-sec" id="st-rise-h">Rising minutes</h2>
+    <div class="fx-card fx-wide">
+      <p class="fx-note">Free agents whose last 3 games are 6+ minutes above their earlier games (or 24+ minutes with fewer than 6 games played), best first. So far this season about two thirds of a jump like that has lasted into the next game, worth roughly 2.5 extra points. It is an early sign to check, so it does not change "Expected". "Teammates recently out" are regulars hurt in the last two weeks: if one is the reason, the minutes may go when he returns.</p>
+      <div class="fx-tbl-wrap" id="st-rise"></div>
     </div>
 
     <h2 class="fx-sec" id="st-drop-h">Who to drop</h2>
@@ -204,7 +210,7 @@
 
   <!-- ================= PLAYERS ================= -->
   <section class="fx-page" id="players" hidden>
-    <p class="fx-intro">Every rostered player plus the top 60 free agents. The filters apply to the whole page.</p>
+    <p class="fx-intro">Every rostered player plus every free agent worth knowing: the top 60 by season points, and anyone below that who is owned in 5%+ of leagues or playing 18+ minutes lately. The filters apply to the whole page.</p>
     <div class="fx-ctl">
       <label>Fantasy team <select id="pl-owner" aria-label="Fantasy team"></select></label>
       <label>Position <select id="pl-pos" aria-label="Position"><option value="">All</option><option>PG</option><option>SG</option><option>SF</option><option>PF</option><option>C</option></select></label>

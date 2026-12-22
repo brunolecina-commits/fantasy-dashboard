@@ -27,7 +27,7 @@ export const median = a => { if (!a.length) return null; const s = a.slice().sor
 // Backtested on 3,188 games of 2026-27: 30% ESPN projection, 50% season average, 20% average of the last 5 games
 // missed by less than any one of them alone. The median of the last 5 was the worst single predictor.
 export function expected(p, last5) {
-  const gp = p.games_played || 0, avg = p.avg || 0, proj = p.proj_avg || avg;
+  const gp = p.games_played || 0, avg = p.avg || 0, proj = p.proj_avg || (gp < 10 ? (gp * avg + (10 - gp) * 15) / 10 : avg); // no projection and few games: lean toward a typical free agent
   const w = Math.min(gp, 10) / 10; // lean on the projection until he has played 10 games
   return (1 - w) * proj + w * (0.3 * proj + 0.5 * avg + 0.2 * (last5 ?? avg));
 }

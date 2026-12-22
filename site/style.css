@@ -341,3 +341,4 @@ details.fx-injgrp > .fx-cards { margin: 4px 0 0; }
 .fx-hurt { margin: 0 0 var(--gap-sm); }
 @media (max-width: 800px) { .fx-today { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 800px) { .fx-today-add .fx-av { display: none; } .fx-today-add td.fx-pc .sub { max-width: 8rem; } }
+.fx-tag.rise { color: var(--color-ok); border-color: color-mix(in srgb, var(--color-ok) 50%, transparent); }
