@@ -67,7 +67,7 @@ export default function (env) {
 
     // points by period
     const wins = [['now', 'Rest of this week', from, m.week_end_day], ['next', 'Next week', m.week_end_day + 1, m.week_end_day + 7]];
-    if (hasSeason()) wins.push(['ros', 'Later weeks (per week)', m.week_end_day + 8, REG_END, true], ['semi', 'Semifinal', ...SEMI], ['fin', 'Final', ...FINAL]);
+    if (hasSeason()) wins.push(['ros', 'Later weeks (per week)', m.week_end_day + 8, REG_END, true], ['semi', 'Semifinal (2 weeks)', ...SEMI], ['fin', 'Final (2 weeks)', ...FINAL]);
     const { table, tbody } = makeTable([['team', 'Points gained or lost'], ...wins.map(([k, l]) => [k, l, 'num']), ['size', 'Roster', 'num'], ['c', 'Centers', 'num']]);
     [[my, a], [B, b]].forEach(([id, r]) => { const tr = document.createElement('tr'); if (id === my) tr.className = 'me'; tr.append(teamCell(teamName(id), id));
       wins.forEach(([, , x, y, pw]) => { const s = Math.max(x, from), v = y < s ? null : pw ? perWeek(r, x, y) : gain(r, x, y), td = txt('td', v == null ? '–' : sg(v), 'num ' + (v == null ? '' : tone(sg(v))));
