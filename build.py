@@ -28,7 +28,10 @@ meta = [{"league": d["lg"], "today_day": d["sp"], "today": day_date(d["sp"]),
          "week": d["mp"], "week_start_day": ws, "week_end_day": we,
          "week_start": day_date(ws), "week_end": day_date(we),
          "regular_weeks": d["reg"], "playoff_teams": d["po"], "pulled_at": fetched, "pulled_label": pulled_label,
-         "my_team_id": 2}]
+         "my_team_id": 2, "tips": d.get("tips", {})}]
+CENTERS = set(d["centers"]) if "centers" in d else None  # default position C: what ESPN's 4-center limit counts
+def c_field(pid):
+    return {} if CENTERS is None else {"center": pid in CENTERS}
 
 # games a rostered player sat out while his NBA team played (pull field "miss": [team, player, games, est. points])
 miss = d.get("miss")
@@ -58,7 +61,7 @@ players, log = [], []
 for pid, name, tid, slot, el, pro, inj, avg, gp, pavg, g in d["pl"]:
     players.append({"player_id": pid, "player": name, "team_id": tid, "slot": slot,
                     "positions": el, "nba_team": pro, "status": inj or "Healthy",
-                    "avg": avg, "games_played": gp, "proj_avg": pavg, **po_fields(pro),
+                    "avg": avg, "games_played": gp, "proj_avg": pavg, **po_fields(pro), **c_field(pid),
                     **({"games_missed": miss_pl.get((tid, pid), 0)} if miss is not None else {})})
     for part in filter(None, g.split("|")):
         bits = part.split(":")      # day:pts:slot[:team that day]
@@ -124,7 +127,7 @@ for row in d.get("pool", []):
                  "pts": pts, "reb": reb, "ast": ast, "stl": stl, "blk": blk, "tpm": tpm, "tov": tov,
                  "min": mins, "fg_pct": fgp,
                  "proj_pts": p_pts, "proj_reb": p_reb, "proj_ast": p_ast, "proj_stl": p_stl, "proj_blk": p_blk,
-                 "proj_tpm": p_tpm, "proj_tov": p_tov, "proj_min": p_min, **po_fields(pro)})
+                 "proj_tpm": p_tpm, "proj_tov": p_tov, "proj_min": p_min, **po_fields(pro), **c_field(pid)})
     for part in filter(None, g.split("|")):
         sp, fp, mn = part.split(":")
         if int(mn) <= 0:

@@ -76,6 +76,8 @@ for (let d = 1; d <= sp; d++) {
 }
 const pog = {}; // NBA games per pro team in the fantasy semifinal (days 133-146) and final (147-160)
 P.settings.proTeams.forEach(t => { const n = (a, b) => { let k = 0; for (let d = a; d <= b; d++) k += (t.proGamesByScoringPeriod?.[d] || []).length; return k; }; pog[t.abbrev] = [n(133, 146), n(147, 160)]; });
+const tips = {}; // first tip-off of each day (ms): lineups and moves lock then
+P.settings.proTeams.forEach(t => { for (let d = sp; d <= sp + 14; d++) (t.proGamesByScoringPeriod?.[d] || []).forEach(g => { if (g.date && !g.startTimeTBD && (!tips[d] || g.date < tips[d])) tips[d] = g.date; }); });
 const games = {};
 P.settings.proTeams.forEach(t => { const out = []; for (let d = sp; d <= sp + 14; d++) (t.proGamesByScoringPeriod?.[d] || []).forEach(g => { const home = g.homeProTeamId === t.id; out.push(d + (home ? "v" : "@") + pro[home ? g.awayProTeamId : g.homeProTeamId]); }); games[t.abbrev] = out.join(","); });
 const S = await j(`${base}?view=mScoreboard&view=mMatchup`);
@@ -89,13 +91,15 @@ if (need.length) { const arr = await j(`${host}/players?view=players_wl`, { "x-f
 // player pool: all rostered players + top 60 free agents/waivers, with last 10 games
 const kq = async (status, limit) => ((await j(`${base}?view=kona_player_info&scoringPeriodId=${sp}`, { "x-fantasy-filter": JSON.stringify({ players: { filterStatus: { value: status }, limit, sortAppliedStatTotal: { sortAsc: false, sortPriority: 1, value: "00" + SEASON }, filterStatsForTopScoringPeriodIds: { value: 10, additionalValue: ["00" + SEASON, "10" + SEASON] } } }) })).players || []);
 const r1 = x => +(+x || 0).toFixed(1);
-const pool = [...await kq(["ONTEAM"], 200), ...await kq(["FREEAGENT", "WAIVERS"], 60)].map(e => { const p = e.player; const s = k => (p.stats || []).find(x => x.id === k); const a = s("00" + SEASON), pr = s("10" + SEASON); const av = a?.averageStats || {};
+const centers = new Set(); // ESPN counts the roster limit by default position, not by eligibility
+for (const t of L.teams) for (const e of t.roster.entries) if (e.playerPoolEntry.player.defaultPositionId === 5) centers.add(e.playerPoolEntry.player.id);
+const pool = [...await kq(["ONTEAM"], 200), ...await kq(["FREEAGENT", "WAIVERS"], 60)].map(e => { const p = e.player; if (p.defaultPositionId === 5) centers.add(p.id); const s = k => (p.stats || []).find(x => x.id === k); const a = s("00" + SEASON), pr = s("10" + SEASON); const av = a?.averageStats || {};
   const g = (p.stats || []).filter(x => x.statSplitTypeId === 5 && x.seasonId === SEASON && x.statSourceId === 0).sort((x, y) => x.scoringPeriodId - y.scoringPeriodId).map(x => x.scoringPeriodId + ":" + Math.round(x.appliedTotal || 0) + ":" + Math.round(x.stats?.["40"] || 0)).join("|");
   return [p.id, p.fullName, e.onTeamId || 0, e.status === "ONTEAM" ? "" : e.status === "WAIVERS" ? "W" : "FA", pro[p.proTeamId] || "FA", p.eligibleSlots.filter(x => x <= 4).map(x => eligN[x]).join(","), p.injuryStatus === "ACTIVE" || !p.injuryStatus ? "" : p.injuryStatus === "DAY_TO_DAY" ? "DTD" : p.injuryStatus, r1(p.ownership?.percentOwned), e.ratings?.["0"]?.totalRanking || 0, a?.stats?.["42"] || 0, Math.round(a?.appliedTotal || 0), r1(a?.appliedAverage), r1(pr?.appliedAverage), Math.round(pr?.appliedTotal || 0), [0, 6, 3, 2, 1, 17, 11, 40].map(k => r1(av[k])).concat([r1((av[19] || 0) * 100)]).join(","), g, [0, 6, 3, 2, 1, 17, 11, 40].map(k => r1((pr?.averageStats || {})[k])).join(",")]; });
 process.stdout.write(JSON.stringify({ lg: L.settings.name, sp, mp, reg: L.settings.scheduleSettings.matchupPeriodCount, po: L.settings.scheduleSettings.playoffTeamCount, at: Date.now(),
   teams: L.teams.map(t => [t.id, (t.name || "").trim(), t.abbrev, t.record.overall.wins, t.record.overall.losses, t.record.overall.pointsFor]),
   sched: L.schedule.map(m => [m.matchupPeriodId, m.home?.teamId, m.away?.teamId, m.home?.totalPointsLive ?? m.home?.totalPoints, m.away?.totalPointsLive ?? m.away?.totalPoints]),
-  daily,
+  daily, tips, centers: [...centers],
   pl: Object.entries(players).map(([id, p]) => [+id, p.n, p.t, p.slot, p.el, p.pro, p.inj === "ACTIVE" ? "" : p.inj === "DAY_TO_DAY" ? "DTD" : p.inj, p.avg, p.gp, p.pavg, Object.entries(p.g).filter(([d, g]) => g[0] !== 0 || g[1] !== "IR").map(([d, g]) => d + ":" + g[0] + ":" + g[1] + ":" + g[2]).join("|")]),
   games, act, names: extra, pool, tproj, pog, miss: Object.values(miss).map(v => [v[0], v[1], v[2], Math.round(v[3])]), cache,
   ex: Object.entries(ex).map(([id, p]) => [+id, p.n, p.pro, p.el, p.pavg, Object.entries(p.g).filter(([d, g]) => g[0] !== 0 || g[1] !== "IR").map(([d, g]) => d + ":" + g[0] + ":" + g[1] + ":" + g[2]).join("|")]) }));

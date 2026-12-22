@@ -330,3 +330,14 @@ details.fx-injgrp > .fx-cards { margin: 4px 0 0; }
 .fx-trend-wrap.fx-big td { padding: 6px var(--pad-sm); border-bottom: 1px solid var(--color-border-line); }
 .fx-trend-wrap.fx-big td.num, .fx-trend-wrap.fx-big th.num { text-align: right; }
 .fx-trend-wrap.fx-big .fx-tbl-wrap { max-height: none; background: none; }
+
+/* today panel */
+.fx-today { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--gap-lg) var(--gap-xl); margin-top: var(--gap-md); align-items: start; }
+.fx-today-add { margin-top: var(--gap-lg); }
+.fx-today table, .fx-today-add .fx-tbl-wrap { margin-bottom: var(--gap-sm); }
+.fx-do { margin: 0 0 var(--gap-sm); }
+.fx-inj { margin: 0 0 var(--gap-md); padding: 0; list-style: none; }
+.fx-inj li { padding: 5px 0; border-bottom: 1px solid var(--color-border-line); }
+.fx-hurt { margin: 0 0 var(--gap-sm); }
+@media (max-width: 800px) { .fx-today { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 800px) { .fx-today-add .fx-av { display: none; } .fx-today-add td.fx-pc .sub { max-width: 8rem; } }

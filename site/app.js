@@ -21,7 +21,7 @@ function bestLineup(list) { // items need .positions ("PG,SG") and .v; returns t
 const lineupSum = list => d3.sum(bestLineup(list), p => p.v);
 
 // ---------- data & state ----------
-const FILES = ['meta', 'teams', 'matchups', 'daily', 'players', 'game_log', 'nba_schedule', 'activity', 'player_pool', 'player_games', 'derived', 'history'];
+const FILES = ['meta', 'teams', 'matchups', 'daily', 'players', 'game_log', 'nba_schedule', 'activity', 'player_pool', 'player_games', 'derived', 'history', 'status'];
 let RAW = {}, DATA = {}, DER = { teams: [], ev: {} }, HIST = { days: [], owned: {} };
 let EVM = new Map(), DM = new Map(), PINFO_M = new Map(), GAMES = new Set();
 const PARAMS = {};
@@ -35,6 +35,8 @@ const r1 = x => (x == null || isNaN(x) ? null : Math.round(x * 10) / 10);
 const val = p => EVM.get(p.player_id)?.ev ?? p.proj_avg ?? p.avg ?? 0; // expected points per game (season average, ESPN projection and last 5 games; see lib.js)
 const med5 = pid => EVM.get(pid)?.l5 ?? null;
 const aw = p => (p.slot === 'IR' || p.status === 'OUT' ? 0 : p.status === 'DTD' ? 0.75 : 1); // how much of him counts right now
+const isC = p => p.center ?? p.positions.split(',').includes('C'); // the 4-center limit counts default position
+const tipOf = d => meta().tips?.[d] ?? Date.UTC(2026, 9, 19 + d, [0, 6].includes(new Date(Date.UTC(2026, 9, 19 + d)).getUTCDay()) ? 18 : 24); // first tip-off; 1 PM or 7 PM Toronto if ESPN gives none
 const plays = (nba, d) => GAMES.has(nba + '|' + d);
 const teamName = id => (rows('teams').find(t => t.team_id === id) || {}).team || '';
 const teamAbbr = id => (rows('teams').find(t => t.team_id === id) || {}).abbrev || '';
@@ -693,10 +695,15 @@ const { default: makeAdvanced } = await import('./advanced.js' + new URL(import.
 const { drawAdvanced, seasonTrend } = makeAdvanced({ rows, meta, MY, P, setParams, txt, makeTable, teamCell, teamName, ftCol, dayLbl, bestLineup, effDay: t => effDay(t) });
 const closeBig = () => { document.querySelectorAll('body > .fx-trend-wrap.fx-big').forEach(e => e.remove()); document.documentElement.style.overflow = ''; };
 
+// ---------- today (today.js) ----------
+const { default: makeToday } = await import('./today.js' + new URL(import.meta.url).search);
+const drawToday = makeToday({ d3, rows, meta, MY, txt, tile, makeTable, nameCell, dayLbl, plays, val, aw, isC, bestLineup, lineupSum, teamName, r1, openPlayer, tipOf, status: () => RAW.status,
+  projDay: (tid, d) => lineupSum(rows('players').filter(p => p.team_id === tid && aw(p) > 0 && plays(p.nba_team, d)).map(p => ({ positions: p.positions, v: val(p) * aw(p) }))), limits: { adds: ADD_LIMIT, roster: ROSTER_MAX, centers: CENTER_MAX } });
+
 // ---------- MY TEAM ----------
 function drawMe() {
   const tid = MY();
-  irAlert($('#me-alert')); heroFor($('#me-hero'), tid);
+  irAlert($('#me-alert')); drawToday($('#me-today')); heroFor($('#me-hero'), tid);
   matchPanel($('#me-match'), rows('week_board').find(r => r.team_id === tid), 'myday', { title: false });
   playerCards($('#me-cards'), tid); rosterTable($('#me-roster'), tid); lineupGrid($('#me-lineup'), tid); seasonTrend($('#me-trend'), tid); schedTable($('#me-sched'), tid);
   movesTable($('#me-moves'), r => r.team_ids.includes(tid));
@@ -751,14 +758,13 @@ function drawWeek() {
 // ---------- STREAMING ----------
 const dayOfTime = t => Math.floor((Date.parse(t) - Date.UTC(2026, 9, 19, 4)) / 864e5);
 const effDay = t => Math.floor((Date.parse(t) - Date.UTC(2026, 9, 19, 4) + 5 * 36e5) / 864e5); // moves after 7 PM Toronto count from the next day
-function torontoHour() { const d = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Toronto' })); return { h: d.getHours(), wkend: [0, 6].includes(d.getDay()) }; }
 function streamWin() { const w = P().swin; if (w === 'this' || w === 'next') return w; const m = meta(); return m.week_end_day - m.today_day >= 2 ? 'this' : 'next'; }
-function countToday() { if (P().stoday != null) return P().stoday === '1'; const t = torontoHour(); return t.h < (t.wkend ? 13 : 19); }
+function countToday() { if (P().stoday != null) return P().stoday === '1'; return Date.now() < tipOf(meta().today_day); }
 function drawStream() {
   const m = meta(), my = MY(), pool = PINFO(), byName = new Map([...pool.values()].map(p => [p.player, p]));
   irAlert($('#st-alert'));
   const mineAll = rows('players').filter(p => p.team_id === my), mine = mineAll.filter(p => aw(p) > 0);
-  const tp = rows('team_power').find(r => r.team_id === my) || {}, adds = tp.adds_used ?? 0, centers = mineAll.filter(p => p.slot !== 'IR' && p.positions.split(',').includes('C')).length;
+  const tp = rows('team_power').find(r => r.team_id === my) || {}, adds = tp.adds_used ?? 0, centers = mineAll.filter(p => p.slot !== 'IR' && isC(p)).length;
   const sd = rows('stream_days'), today = countToday();
   const st = $('#st-status'); st.replaceChildren(); st.style.setProperty('--team', ftCol(my)); st.classList.add('fx-banded');
   const tiles = txt('div', null, 'tiles');
@@ -794,7 +800,7 @@ function drawStream() {
     let gain = 0, fills = 0, g = 0; const ds = [];
     days.forEach(d => { if (!plays(p.nba_team, d)) return; g++; const b = base.get(d), add = d3.sum(bestLineup([...b, { positions: p.positions, v: val(p) * aw(p) }]), q => q.v) - d3.sum(b, q => q.v); if (add > 0.05) { gain += add; fills++; } ds.push((add > 0.05 ? '' : '(') + (d === m.today_day ? 'Today' : WD[new Date(Date.UTC(2026, 9, 19 + d, 12)).getUTCDay()]) + (add > 0.05 ? '' : ')')); });
     const gs = gamesOf(p.player_id), last = gs[gs.length - 1];
-    return { p, gain, fills, g, days: ds.join(' '), spike: p.games_played >= 4 && last && last.fpts >= 1.6 * p.avg && last.fpts >= 30, capped: p.positions.split(',').includes('C') && centers >= CENTER_MAX, min_l5: (rkm.get(p.player_id) || {}).min_l5 };
+    return { p, gain, fills, g, days: ds.join(' '), spike: p.games_played >= 4 && last && last.fpts >= 1.6 * p.avg && last.fpts >= 30, capped: isC(p) && centers >= CENTER_MAX, min_l5: (rkm.get(p.player_id) || {}).min_l5 };
   }).filter(r => r.g > 0).sort((a, b) => b.gain - a.gain || val(b.p) - val(a.p)).slice(0, 40);
   const bh = $('#st-best'); bh.replaceChildren();
   { const { table, tbody } = makeTable([['player', 'Player'], ['gain', '+Pts', 'num', 'Points added to your lineup over the window'], ['fills', 'Open-day games', 'num'], ['games', 'Games', 'num'], ['days', 'Days'], ['exp', 'Exp/gm', 'num'], ['avg', 'Avg', 'num'], ['med5', 'Med 5', 'num'], ['last5', 'Last 5 games (pts / min)', '', 'Oldest to newest: points on top, minutes underneath. Sorts by the median.'], ['own', 'Own %', 'num']]);
@@ -892,7 +898,7 @@ function drawTrade() {
   if (!out.length && !inc.length) { res.append(txt('p', 'Tick players on both sides to see the result.', 'fx-note')); return; }
   const calc = (r, minus, plus) => { const after = r.filter(p => !minus.includes(p)).concat(plus.map(p => ({ ...p, slot: p.slot === 'IR' ? 'IR' : 'BE' })));
     const f = (l, now) => lineupSum(l.map(p => ({ positions: p.positions, v: val(p) * (now ? aw(p) : 1) })));
-    return { now0: f(r, 1), now1: f(after, 1), full0: f(r, 0), full1: f(after, 0), size: after.filter(p => p.slot !== 'IR').length, c: after.filter(p => p.slot !== 'IR' && p.positions.split(',').includes('C')).length }; };
+    return { now0: f(r, 1), now1: f(after, 1), full0: f(r, 0), full1: f(after, 0), size: after.filter(p => p.slot !== 'IR').length, c: after.filter(p => p.slot !== 'IR' && isC(p)).length }; };
   const a = calc(ra, out, inc), b = calc(rb, inc, out);
   const { table, tbody } = makeTable([['team', 'Team'], ['now', 'Best lineup now (per game)', 'num'], ['dnow', 'Change', 'num'], ['full', 'At full strength', 'num'], ['dfull', 'Change', 'num'], ['size', 'Roster', 'num'], ['c', 'Centers', 'num']]);
   const delta = v => (Math.abs(v) < 0.05 ? '±0' : (v > 0 ? '+' : '−') + Math.abs(v).toFixed(1));

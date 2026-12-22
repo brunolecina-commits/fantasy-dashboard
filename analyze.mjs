@@ -127,6 +127,15 @@ if (!hist.days.some(d => d.date === meta.today)) {
   console.log("history: added", meta.today);
 }
 writeFileSync(`${dataDir}/history.json`, JSON.stringify(hist));
+// injury changes for rostered players: last known status plus a log of the past week
+const sp = `${histDir}/status.json`, nowMs = new Date(meta.pulled_at).getTime();
+const st = existsSync(sp) ? JSON.parse(readFileSync(sp, "utf8")) : { since: nowMs, last: {}, log: [] };
+const before = JSON.stringify(st);
+players.forEach(p => { const was = st.last[p.player_id]; if (was && was !== p.status) st.log.push({ t: nowMs, id: p.player_id, from: was, to: p.status }); st.last[p.player_id] = p.status; });
+pool.forEach(p => { if (st.last[p.player_id] && !p.team_id) st.last[p.player_id] = p.status; });
+st.log = st.log.filter(x => nowMs - x.t < 7 * 864e5);
+if (JSON.stringify(st) !== before || !existsSync(sp)) writeFileSync(sp, JSON.stringify(st));
+writeFileSync(`${dataDir}/status.json`, JSON.stringify({ since: st.since, log: st.log }));
 if (rawPath && existsSync(rawPath)) { // settled days' player lines, so later pulls don't fetch the whole season again
   const { cache } = JSON.parse(readFileSync(rawPath, "utf8")), cp = `${histDir}/days.json`;
   if (cache && (!existsSync(cp) || Object.keys(JSON.parse(readFileSync(cp, "utf8")).days).length !== Object.keys(cache.days).length)) writeFileSync(cp, JSON.stringify(cache));
