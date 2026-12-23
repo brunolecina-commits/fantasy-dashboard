@@ -18,6 +18,6 @@
 {"id": 17, "date": "2026-12-22", "from": 65, "to": 92, "type": "add", "get": [[4432194, "Day'Ron Sharpe"]], "give": [[4395626, "Tre Jones"]], "stance": "do", "followed": "yes", "note": "Bring Sharpe off IR, drop Jones"},
 {"id": 18, "date": "2026-12-22", "from": 65, "to": 92, "type": "add", "get": [[6440, "Tobias Harris"]], "give": [[5082206, "Brayden Burries"]], "stance": "do", "followed": "no", "note": ""},
 {"id": 19, "date": "2026-12-22", "from": 64, "to": 64, "type": "add", "get": [[4066372, "Kevin Huerter"]], "give": [[5082206, "Brayden Burries"]], "stance": "do", "followed": "no", "note": "For tonight only, then swap to Harris"},
-{"id": 20, "date": "2026-12-23", "from": 67, "to": 94, "type": "add", "get": [[6440, "Tobias Harris"]], "give": [], "stance": "do", "followed": "open", "note": "Into the spot opened by Zion going to IR"},
-{"id": 21, "date": "2026-12-23", "from": 67, "to": 69, "type": "add", "get": [[4397014, "Quentin Grimes"]], "give": [[5082206, "Brayden Burries"]], "stance": "do", "followed": "open", "note": "Second Friday streamer"}
+{"id": 20, "date": "2026-12-23", "from": 67, "to": 94, "type": "add", "get": [[6440, "Tobias Harris"]], "give": [], "stance": "do", "followed": "yes", "note": "Into the spot opened by Zion going to IR"},
+{"id": 21, "date": "2026-12-23", "from": 67, "to": 69, "type": "add", "get": [[4397014, "Quentin Grimes"]], "give": [[5082206, "Brayden Burries"]], "stance": "do", "followed": "yes", "note": "Second Friday streamer"}
 ]
