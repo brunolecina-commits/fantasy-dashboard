@@ -28,7 +28,7 @@ meta = [{"league": d["lg"], "today_day": d["sp"], "today": day_date(d["sp"]),
          "week": d["mp"], "week_start_day": ws, "week_end_day": we,
          "week_start": day_date(ws), "week_end": day_date(we),
          "regular_weeks": d["reg"], "playoff_teams": d["po"], "pulled_at": fetched, "pulled_label": pulled_label,
-         "my_team_id": 2, "tips": d.get("tips", {})}]
+         "my_team_id": 2, "tips": d.get("tips", {}), "add_limit": d.get("addLimit") or 7}]
 CENTERS = set(d["centers"]) if "centers" in d else None  # default position C: what ESPN's 4-center limit counts
 def c_field(pid):
     return {} if CENTERS is None else {"center": pid in CENTERS}

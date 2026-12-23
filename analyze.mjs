@@ -2,7 +2,7 @@
 // Usage: node analyze.mjs site/data history
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { activate, bestSwaps } from "./site/today.js";
-import { ROSTER_MAX, CENTER_MAX, ADD_LIMIT, bestLineup, expected, availability, avgOf, median, phi } from "./site/lib.js";
+import { ROSTER_MAX, CENTER_MAX, bestLineup, expected, availability, avgOf, median, phi } from "./site/lib.js";
 
 const [dataDir, histDir, rawPath] = [process.argv[2], process.argv[3], process.argv[4]];
 const load = n => JSON.parse(readFileSync(`${dataDir}/${n}.json`, "utf8"));
@@ -136,7 +136,7 @@ if (!pk.days.includes(meta.today)) {
   const me = meta.my_team_id, mine = players.filter(p => p.team_id === me), isC = p => p.center ?? p.positions.split(",").includes("C"), val = p => ev[p.player_id]?.ev ?? 0;
   const ctx = { mine, free: pool.filter(p => !p.team_id && p.status !== "OUT").sort((a, b) => val(b) - val(a)).slice(0, 80), plays: (n, d) => !!playsOn[d]?.has(n), val, aw: nowW, isC, bestSum: l => bestLineup(l.map(p => ({ pos: p.positions.split(","), v: p.v }))).total,
     from: meta.today_day, weekEnd: meta.week_end_day, canToday: true, today: meta.today_day, rosterMax: ROSTER_MAX, centerMax: CENTER_MAX };
-  const top = adds[me] < ADD_LIMIT ? bestSwaps({ ...ctx, mine: activate(ctx).mine })[0] : null;
+  const top = adds[me] < (meta.add_limit || 7) ? bestSwaps({ ...ctx, mine: activate(ctx).mine })[0] : null;
   if (top && !pk.picks.some(e => e.to >= meta.today_day && e.get[0][0] === top.add.player_id)) // same pick on later days counts once
     pk.picks.push({ date: meta.today, from: meta.today_day + (top.add.fantasy_team === "Waivers" ? 1 : 0), to: meta.week_end_day + 7, type: "add", stance: "do", get: [[top.add.player_id, top.add.player]], give: top.drop ? [[top.drop.player_id, top.drop.player]] : [], exp: Math.round(top.now + top.next) });
   writeFileSync(pp, JSON.stringify(pk));

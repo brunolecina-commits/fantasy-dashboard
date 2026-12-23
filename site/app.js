@@ -2,7 +2,7 @@
 // rebuilt by the GitHub workflow every 10-60 minutes.
 const d3 = window.d3;
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const ADD_LIMIT = 7, ROSTER_MAX = 13, CENTER_MAX = 4; // league settings
+const ROSTER_MAX = 13, CENTER_MAX = 4; // league settings
 const ORDER = ['PG', 'SG', 'SF', 'PF', 'C', 'G', 'F', 'UTIL', 'BE', 'IR'];
 
 // Best legal lineup for one day: ESPN slots PG, SG, SF, PF, C, G (PG/SG), F (SF/PF), UTIL x3.
@@ -35,6 +35,7 @@ const r1 = x => (x == null || isNaN(x) ? null : Math.round(x * 10) / 10);
 const val = p => EVM.get(p.player_id)?.ev ?? p.proj_avg ?? p.avg ?? 0; // expected points per game (season average, ESPN projection and last 5 games; see lib.js)
 const med5 = pid => EVM.get(pid)?.l5 ?? null;
 const aw = p => (p.slot === 'IR' || p.status === 'OUT' ? 0 : p.status === 'DTD' ? 0.75 : 1); // how much of him counts right now
+const addLimit = () => meta().add_limit || 7; // one per day with NBA games, from ESPN's settings
 const isC = p => p.center ?? p.positions.split(',').includes('C'); // the 4-center limit counts default position
 const tipOf = d => meta().tips?.[d] ?? Date.UTC(2026, 9, 19 + d, [0, 6].includes(new Date(Date.UTC(2026, 9, 19 + d)).getUTCDay()) ? 18 : 24); // first tip-off; 1 PM or 7 PM Toronto if ESPN gives none
 const plays = (nba, d) => GAMES.has(nba + '|' + d);
@@ -347,7 +348,7 @@ function heroFor(host, tid) {
   if (r) tiles.append(tile('Projected final (you–them)', txt('b', f0(r.proj_final) + '–' + f0(r.opp_proj_final))), tile('Win chance', txt('b', pct(r.win))),
     tile('Starts left (you–them)', txt('b', r.starts_left + '–' + r.opp_starts_left)), tile('vs projection (wk)', txt('b', tp.vs_proj || '–', tone(tp.vs_proj))));
   tiles.append(tile('Record', txt('b', st.record)), tile('Standing', txt('b', '#' + st.rank)), tile('Playoff odds', txt('b', pct(tp.playoff))), tile('Title odds', txt('b', pct(tp.title))),
-    tile('Power rank', txt('b', tp.power_rank ? '#' + tp.power_rank : '–')), tile('Adds used (wk)', txt('b', (tp.adds_used ?? 0) + ' / ' + ADD_LIMIT)), tile('Season points', txt('b', f0(st.points_for))));
+    tile('Power rank', txt('b', tp.power_rank ? '#' + tp.power_rank : '–')), tile('Adds used (wk)', txt('b', (tp.adds_used ?? 0) + ' / ' + addLimit())), tile('Season points', txt('b', f0(st.points_for))));
   host.append(top, tiles);
 }
 
@@ -734,7 +735,7 @@ const closeBig = () => { document.querySelectorAll('body > .fx-trend-wrap.fx-big
 // ---------- today (today.js) ----------
 const { default: makeToday } = await import('./today.js' + new URL(import.meta.url).search);
 const drawToday = makeToday({ d3, rows, meta, MY, txt, tile, makeTable, nameCell, dayLbl, plays, val, aw, isC, bestLineup, lineupSum, teamName, r1, openPlayer, tipOf, riseTag, status: () => RAW.status, rising: () => rows('rising').filter(r => !r.p.team_id),
-  projDay: (tid, d) => lineupSum(rows('players').filter(p => p.team_id === tid && aw(p) > 0 && plays(p.nba_team, d)).map(p => ({ positions: p.positions, v: val(p) * aw(p) }))), limits: { adds: ADD_LIMIT, roster: ROSTER_MAX, centers: CENTER_MAX } });
+  projDay: (tid, d) => lineupSum(rows('players').filter(p => p.team_id === tid && aw(p) > 0 && plays(p.nba_team, d)).map(p => ({ positions: p.positions, v: val(p) * aw(p) }))), limits: { get adds() { return addLimit(); }, roster: ROSTER_MAX, centers: CENTER_MAX } });
 
 // ---------- MY TEAM ----------
 function drawTodayPage() { irAlert($('#me-alert')); drawToday($('#me-today')); matchPanel($('#me-match'), rows('week_board').find(r => r.team_id === MY()), 'myday', { title: false }); }
@@ -804,7 +805,7 @@ function drawStream() {
   const sd = rows('stream_days'), today = countToday();
   const st = $('#st-status'); st.replaceChildren(); st.style.setProperty('--team', ftCol(my)); st.classList.add('fx-banded');
   const tiles = txt('div', null, 'tiles');
-  tiles.append(tile('Adds used this week', txt('b', adds + ' / ' + ADD_LIMIT)), tile('Adds left', txt('b', String(ADD_LIMIT - adds), ADD_LIMIT - adds <= 1 ? 'down' : '')),
+  tiles.append(tile('Adds used this week', txt('b', adds + ' / ' + addLimit())), tile('Adds left', txt('b', String(addLimit() - adds), addLimit() - adds <= 1 ? 'down' : '')),
     tile('Centers (IR not counted)', txt('b', centers + ' / ' + CENTER_MAX, centers >= CENTER_MAX ? 'down' : '')), tile('Roster spots', txt('b', mineAll.filter(p => p.slot !== 'IR').length + ' / ' + ROSTER_MAX)),
     tile('Empty starts left this week', txt('b', String(d3.sum(sd.filter(r => r.week === 'this' && (r.day > m.today_day || today)), r => r.open)))), tile('Empty starts next week', txt('b', String(d3.sum(sd.filter(r => r.week === 'next'), r => r.open)))));
   st.append(tiles);

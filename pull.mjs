@@ -118,8 +118,12 @@ let fa = 0;
 const poolKept = pool.filter(r => { if (r[2]) return true; if (fa++ < 60 || r[7] >= 5) return true;
   const g = r[15].split("|").filter(Boolean).map(x => x.split(":").map(Number)).filter(x => x[2] > 0), l3 = g.slice(-3);
   return l3.length > 0 && l3[l3.length - 1][0] >= sp - 14 && l3.reduce((a, x) => a + x[2], 0) / l3.length >= 18; });
-const acq = L.settings.acquisitionSettings || {}; console.error('acquisition settings', JSON.stringify(acq)); // adds allowed this matchup, printed so the log shows what ESPN reports
-process.stdout.write(JSON.stringify({ lg: L.settings.name, addSettings: { max: acq.matchupAcquisitionLimit ?? null, perDay: !!acq.matchupLimitPerScoringPeriod }, sp, mp, reg: L.settings.scheduleSettings.matchupPeriodCount, po: L.settings.scheduleSettings.playoffTeamCount, at: Date.now(),
+const acq = L.settings.acquisitionSettings || {};
+// ESPN's weekly add limit: a flat number, or that many per day with NBA games (a week with a night off allows one fewer)
+const w1 = mp === 1 ? 1 : 7 * mp - 7, w2 = 7 * mp - 1; let gameDays = 0;
+for (let d = w1; d <= w2; d++) if (P.settings.proTeams.some(t => (t.proGamesByScoringPeriod?.[d] || []).length)) gameDays++;
+const addLimit = acq.matchupAcquisitionLimit > 0 ? acq.matchupAcquisitionLimit * (acq.matchupLimitPerScoringPeriod ? gameDays : 1) : null;
+process.stdout.write(JSON.stringify({ lg: L.settings.name, addLimit, sp, mp, reg: L.settings.scheduleSettings.matchupPeriodCount, po: L.settings.scheduleSettings.playoffTeamCount, at: Date.now(),
   teams: L.teams.map(t => [t.id, (t.name || "").trim(), t.abbrev, t.record.overall.wins, t.record.overall.losses, t.record.overall.pointsFor]),
   sched: L.schedule.map(m => [m.matchupPeriodId, m.home?.teamId, m.away?.teamId, m.home?.totalPointsLive ?? m.home?.totalPoints, m.away?.totalPointsLive ?? m.away?.totalPoints]),
   daily, tracked, tips, nbaDays, centers: [...centers],

@@ -1,7 +1,7 @@
 // Shared by the page (browser) and analyze.mjs (Node).
 // ESPN's 10 starting slots: PG, SG, SF, PF, C, G, F and 3 UTIL.
 export const SL = [["PG"], ["SG"], ["SF"], ["PF"], ["C"], ["PG", "SG"], ["SF", "PF"], null, null, null];
-export const ADD_LIMIT = 7, ROSTER_MAX = 13, CENTER_MAX = 4;
+export const ROSTER_MAX = 13, CENTER_MAX = 4;
 
 // Best legal lineup from a list of {pos:[...], v}. Greedy by value with augmenting paths, which is optimal here.
 export function bestLineup(list) {
