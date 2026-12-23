@@ -118,7 +118,8 @@ let fa = 0;
 const poolKept = pool.filter(r => { if (r[2]) return true; if (fa++ < 60 || r[7] >= 5) return true;
   const g = r[15].split("|").filter(Boolean).map(x => x.split(":").map(Number)).filter(x => x[2] > 0), l3 = g.slice(-3);
   return l3.length > 0 && l3[l3.length - 1][0] >= sp - 14 && l3.reduce((a, x) => a + x[2], 0) / l3.length >= 18; });
-process.stdout.write(JSON.stringify({ lg: L.settings.name, sp, mp, reg: L.settings.scheduleSettings.matchupPeriodCount, po: L.settings.scheduleSettings.playoffTeamCount, at: Date.now(),
+const acq = L.settings.acquisitionSettings || {}; console.error('acquisition settings', JSON.stringify(acq)); // adds allowed this matchup, printed so the log shows what ESPN reports
+process.stdout.write(JSON.stringify({ lg: L.settings.name, addSettings: { max: acq.matchupAcquisitionLimit ?? null, perDay: !!acq.matchupLimitPerScoringPeriod }, sp, mp, reg: L.settings.scheduleSettings.matchupPeriodCount, po: L.settings.scheduleSettings.playoffTeamCount, at: Date.now(),
   teams: L.teams.map(t => [t.id, (t.name || "").trim(), t.abbrev, t.record.overall.wins, t.record.overall.losses, t.record.overall.pointsFor]),
   sched: L.schedule.map(m => [m.matchupPeriodId, m.home?.teamId, m.away?.teamId, m.home?.totalPointsLive ?? m.home?.totalPoints, m.away?.totalPointsLive ?? m.away?.totalPoints]),
   daily, tracked, tips, nbaDays, centers: [...centers],
