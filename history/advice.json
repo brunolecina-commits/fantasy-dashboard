@@ -22,5 +22,6 @@
 {"id": 21, "date": "2026-12-23", "from": 67, "to": 69, "type": "add", "get": [[4397014, "Quentin Grimes"]], "give": [[5082206, "Brayden Burries"]], "stance": "do", "followed": "yes", "note": "Second Friday streamer"},
 {"id": 22, "date": "2026-12-26", "from": 70, "to": null, "type": "trade", "get": [[3908809, "Donovan Mitchell"]], "give": [[4433136, "Walker Kessler"]], "stance": "do", "followed": "no", "note": "Offer to Jack, straight up"},
 {"id": 23, "date": "2026-12-26", "from": 70, "to": null, "type": "trade", "get": [[3078576, "Derrick White"], [4709138, "Brandin Podziemski"]], "give": [[4433136, "Walker Kessler"], [4711294, "Matas Buzelis"]], "stance": "do", "followed": "open", "note": "Offer to Jack"},
-{"id": 24, "date": "2026-12-26", "from": 70, "to": null, "type": "trade", "get": [[4869342, "Dyson Daniels"]], "give": [[4433136, "Walker Kessler"]], "stance": "do", "followed": "open", "note": "Offer to Ekansh, second choice"}
+{"id": 24, "date": "2026-12-26", "from": 70, "to": null, "type": "trade", "get": [[4869342, "Dyson Daniels"]], "give": [[4433136, "Walker Kessler"]], "stance": "do", "followed": "open", "note": "Offer to Ekansh, second choice"},
+{"id": 25, "date": "2026-12-26", "from": 70, "to": null, "type": "trade", "get": [[4066320, "Desmond Bane"], [4395724, "Immanuel Quickley"]], "give": [[5174983, "Aday Mara"], [5144091, "Jeremiah Fears"], [6440, "Tobias Harris"]], "stance": "do", "followed": "open", "note": "3-for-2 offer to Ekansh"}
 ]
