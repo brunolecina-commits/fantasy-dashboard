@@ -19,5 +19,6 @@
 {"id": 18, "date": "2026-12-22", "from": 65, "to": 92, "type": "add", "get": [[6440, "Tobias Harris"]], "give": [[5082206, "Brayden Burries"]], "stance": "do", "followed": "no", "note": ""},
 {"id": 19, "date": "2026-12-22", "from": 64, "to": 64, "type": "add", "get": [[4066372, "Kevin Huerter"]], "give": [[5082206, "Brayden Burries"]], "stance": "do", "followed": "no", "note": "For tonight only, then swap to Harris"},
 {"id": 20, "date": "2026-12-23", "from": 67, "to": 94, "type": "add", "get": [[6440, "Tobias Harris"]], "give": [], "stance": "do", "followed": "yes", "note": "Into the spot opened by Zion going to IR"},
-{"id": 21, "date": "2026-12-23", "from": 67, "to": 69, "type": "add", "get": [[4397014, "Quentin Grimes"]], "give": [[5082206, "Brayden Burries"]], "stance": "do", "followed": "yes", "note": "Second Friday streamer"}
+{"id": 21, "date": "2026-12-23", "from": 67, "to": 69, "type": "add", "get": [[4397014, "Quentin Grimes"]], "give": [[5082206, "Brayden Burries"]], "stance": "do", "followed": "yes", "note": "Second Friday streamer"},
+{"id": 22, "date": "2026-12-26", "from": 70, "to": null, "type": "trade", "get": [[3908809, "Donovan Mitchell"]], "give": [[4433136, "Walker Kessler"]], "stance": "do", "followed": "open", "note": "Offer to Jack, straight up"}
 ]
