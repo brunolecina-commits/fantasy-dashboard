@@ -729,7 +729,7 @@ function cumChart(host, ids, names, cols, days, val2, m) {
 
 // ---------- season trend & advanced stats (advanced.js) ----------
 const { default: makeAdvanced } = await import('./advanced.js' + new URL(import.meta.url).search);
-const { drawAdvanced, seasonTrend } = makeAdvanced({ rows, meta, MY, P, setParams, txt, makeTable, teamCell, teamName, ftCol, dayLbl, bestLineup, effDay: t => effDay(t) });
+const { drawAdvanced, seasonTrend } = makeAdvanced({ rows, meta, MY, P, setParams, txt, makeTable, teamCell, teamName, ftCol, dayLbl, bestLineup, effDay: t => effDay(t), derived: () => DER.teams || [] });
 const closeBig = () => { document.querySelectorAll('body > .fx-trend-wrap.fx-big').forEach(e => e.remove()); document.documentElement.style.overflow = ''; };
 
 // ---------- today (today.js) ----------

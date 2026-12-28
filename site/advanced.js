@@ -2,7 +2,7 @@
 // app.js passes in its shared helpers so there is one copy of each.
 const d3 = window.d3;
 export default function (env) {
-const { rows, meta, MY, P, setParams, txt, makeTable, teamCell, teamName, ftCol, dayLbl, bestLineup, effDay } = env;
+const { rows, meta, MY, P, setParams, txt, makeTable, teamCell, teamName, ftCol, dayLbl, bestLineup, effDay, derived } = env;
 const $ = s => document.querySelector(s);
 const ok = (id) => rows(id).length > 0, failed = () => false, failBox = () => {};
 // teams overlaid on the points-per-week chart (param "cmp", comma-separated ids)
@@ -373,6 +373,20 @@ function drawAdvanced() {
     return svg;
   };
   const swatch = (fill, op) => `width:10px;height:10px;border-radius:2px;background:${fill};opacity:${op ?? 1}`;
+
+  // ---- O1. Playoff odds by seed (same season simulation as the Standings page, from analyze.mjs)
+  const sim = new Map(derived().filter(t => t.seeds).map(t => [t.team_id, t]));
+  if (cur <= reg && sim.size) {
+    const { c, box } = card(SEC.outlook, 'Playoff odds by seed', 'Chance each team finishes in each playoff spot, from 10,000 simulations of the rest of the season. This week starts from the live score. Top ' + poN + ' make it; ties are broken on points for. Hover or tap a team for its exact odds at every seed.', 'derived');
+    const res = T.map(d => ({ d, s: sim.get(d.id) })).filter(o => o.s).sort((a, b) => b.s.playoff - a.s.playoff || b.s.exp_wins - a.s.exp_wins);
+    const shade = [1, 0.72, 0.5, 0.32, 0.2, 0.12];
+    legend(c, d3.range(poN).map(k => [swatch(base, shade[k]), ord(k + 1) + ' seed']));
+    hbar(box, res.map(({ d, s }) => ({ id: d.id, label: d.abbr + ' ' + recStr(d), segs: s.seeds.slice(0, poN).map((v, k) => ({ v: v * 100, fill: base, op: shade[k] })), vlabel: pct(s.playoff),
+      tip: [d.name, 'Playoffs: ' + pct(s.playoff) + ' · title: ' + pct(s.title), s.seeds.slice(0, poN).map((v, k) => ord(k + 1) + ' ' + pct(v)).join(' · '), 'Projected record ' + f1(s.exp_wins) + '–' + f1(reg - s.exp_wins), 'Most likely finish: ' + ord(1 + s.seeds.indexOf(d3.max(s.seeds)))] })),
+    { max: 100, xfmt: v => v + '%', l: 110, r: 46, aria: 'Playoff odds by team and seed' });
+    const me = res.find(o => o.d.id === my);
+    if (me) tileT('Your playoff odds', pct(me.s.playoff), 'proj. ' + f1(me.s.exp_wins) + '–' + f1(reg - me.s.exp_wins));
+  }
 
   // ---- O2. Schedule: faced so far vs still to face
   {
