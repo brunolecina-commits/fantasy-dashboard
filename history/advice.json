@@ -32,5 +32,7 @@
 {"id": 31, "date": "2026-12-26", "from": 70, "to": null, "type": "trade", "get": [[3975, "Stephen Curry"]], "give": [[4433136, "Walker Kessler"], [6440, "Tobias Harris"]], "stance": "do", "followed": "no", "note": "With Ekansh. Backup if he declines Daniels + Quickley."},
 {"id": 32, "date": "2026-12-26", "from": 70, "to": null, "type": "trade", "get": [[4433134, "Scottie Barnes"], [4397688, "Trey Murphy III"]], "give": [[6583, "Anthony Davis"], [4395625, "RJ Barrett"]], "stance": "do", "followed": "no", "note": "With Prof. X. Only if Ekansh declines and Barnes gets a good knee update."},
 {"id": 33, "date": "2026-12-26", "from": 68, "to": 69, "type": "add", "get": [[4396909, "Aaron Nesmith"]], "give": [], "stance": "do", "followed": "yes", "note": "Into the spot opened by Davis going to IR"},
-{"id": 34, "date": "2026-12-26", "from": 69, "to": null, "type": "add", "get": [[5082206, "Brayden Burries"]], "give": [[4396909, "Aaron Nesmith"]], "stance": "do", "followed": "yes", "note": "Part of the Davis and Shai IR swap"}
+{"id": 34, "date": "2026-12-26", "from": 69, "to": null, "type": "add", "get": [[5082206, "Brayden Burries"]], "give": [[4396909, "Aaron Nesmith"]], "stance": "do", "followed": "yes", "note": "Part of the Davis and Shai IR swap"},
+{"id": 35, "date": "2026-12-27", "from": 70, "to": 76, "type": "add", "get": [[4397424, "Neemias Queta"]], "give": [[5082206, "Brayden Burries"]], "stance": "do", "followed": "no", "note": "Jack added Queta first"},
+{"id": 36, "date": "2026-12-28", "from": 70, "to": 76, "type": "add", "get": [[3134908, "Jakob Poeltl"]], "give": [[5082206, "Brayden Burries"]], "stance": "do", "followed": "open", "note": "Four home games in the week"}
 ]
