@@ -34,5 +34,6 @@
 {"id": 33, "date": "2026-12-26", "from": 68, "to": 69, "type": "add", "get": [[4396909, "Aaron Nesmith"]], "give": [], "stance": "do", "followed": "yes", "note": "Into the spot opened by Davis going to IR"},
 {"id": 34, "date": "2026-12-26", "from": 69, "to": null, "type": "add", "get": [[5082206, "Brayden Burries"]], "give": [[4396909, "Aaron Nesmith"]], "stance": "do", "followed": "yes", "note": "Part of the Davis and Shai IR swap"},
 {"id": 35, "date": "2026-12-27", "from": 70, "to": 76, "type": "add", "get": [[4397424, "Neemias Queta"]], "give": [[5082206, "Brayden Burries"]], "stance": "do", "followed": "no", "note": "Jack added Queta first"},
-{"id": 36, "date": "2026-12-28", "from": 70, "to": 76, "type": "add", "get": [[3134908, "Jakob Poeltl"]], "give": [[5082206, "Brayden Burries"]], "stance": "do", "followed": "open", "note": "Four home games in the week"}
+{"id": 36, "date": "2026-12-28", "from": 70, "to": 76, "type": "add", "get": [[3134908, "Jakob Poeltl"]], "give": [[5082206, "Brayden Burries"]], "stance": "do", "followed": "yes", "note": "Four home games in the week"},
+{"id": 37, "date": "2026-12-29", "from": 71, "to": 76, "type": "add", "get": [[3135045, "Grayson Allen"]], "give": [[3134908, "Jakob Poeltl"]], "stance": "do", "followed": "open", "note": "If he clears waivers before the 7 PM lock"}
 ]
