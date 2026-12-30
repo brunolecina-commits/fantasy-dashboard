@@ -1,6 +1,7 @@
 // Advanced stats tab and the season trend chart (with team overlays and Expand).
 // app.js passes in its shared helpers so there is one copy of each.
 const d3 = window.d3;
+const { default: drawOwnership } = await import('./ownership.js' + new URL(import.meta.url).search);
 export default function (env) {
 const { rows, meta, MY, P, setParams, txt, makeTable, teamCell, teamName, ftCol, dayLbl, bestLineup, effDay, derived } = env;
 const $ = s => document.querySelector(s);
@@ -153,7 +154,7 @@ function drawAdvanced() {
   };
 
   const SEC = {};
-  [['outlook', 'Playoff outlook'], ['records', 'Records & luck'], ['weekly', 'Weekly scoring'], ['rosters', 'Rosters, lineups & moves'], ['players', 'Players']].forEach(([k, t]) => {
+  [['outlook', 'Playoff outlook'], ['moves', 'Players & moves'], ['records', 'Records & luck'], ['weekly', 'Weekly scoring'], ['rosters', 'Rosters, lineups & moves'], ['players', 'Players']].forEach(([k, t]) => {
     const s = txt('section', null, 'fx-adv-sec'); s.append(txt('h2', t, 'fx-adv-h')); const g = txt('div', null, 'fx-adv-grid'); s.append(g); host.append(s); SEC[k] = g;
   });
 
@@ -635,12 +636,12 @@ function drawAdvanced() {
   if (gl.length && ok('activity')) {
     const trades = d3.groups(rows('activity').filter(a => a.kind === 'Trade' && a.to_id != null), a => a.time).sort((a, b) => a[0] < b[0] ? 1 : -1);
     if (trades.length) {
-      const { c, box } = card(SEC.rosters, 'Trade ledger: who\'s winning each trade', 'Fantasy points each player has scored in a starting slot for his new team since the trade went through (games = starts where he scored).' + fromLbl, 'activity game_log', true);
+      const { c, box } = card(SEC.moves, 'Trade ledger: who\'s winning each trade', 'Fantasy points each player has scored in a starting slot for his new team from the trade until he left that team (games = starts where he scored).' + fromLbl, 'activity game_log', true);
       const idOf = new Map(); [...pj.values()].forEach(p => idOf.set(p.player, p.player_id)); gl.forEach(r => { if (r.player) idOf.set(r.player, r.player_id); });
       const wrap = txt('div', null, 'fx-adv-trades'); box.append(wrap);
       trades.forEach(([time, list]) => {
         const eff = effDay(time), sides = d3.groups(list, a => a.to_id).map(([tid, ps]) => {
-          const got = ps.map(a => { const id = idOf.get(a.player); const rs = gl.filter(r => r.player_id === id && r.team_id === tid && r.day >= eff && startedSlot(r)); return { name: a.player, pts: d3.sum(rs, r => r.pts), n: rs.filter(r => r.pts !== 0).length }; });
+          const got = ps.map(a => { const id = idOf.get(a.player); const rs = gl.filter(r => r.player_id === id && r.team_id === tid && r.day >= eff && startedSlot(r)); const st = (env.own && env.own()?.stints || []).find(s => s.id === id && s.team === tid && s.time === a.time); if (st) return { name: a.player, pts: st.pts, n: st.g }; return { name: a.player, pts: d3.sum(rs, r => r.pts), n: rs.filter(r => r.pts !== 0).length }; });
           return { tid, got, tot: d3.sum(got, g => g.pts) };
         });
         const row = txt('div', null, 'fx-adv-trade');
@@ -650,7 +651,7 @@ function drawAdvanced() {
         sides.forEach(s => {
           const col = txt('div', null, 'fx-adv-trade-side' + (s.tot === lead && sides.length > 1 && sides.some(z => z.tot < lead) ? ' lead' : ''));
           const h = txt('div', null, 'h'); const dot = document.createElement('i'); dot.style.background = ftCol(s.tid); h.append(dot, txt('b', (byId.get(s.tid) || {}).name || teamName(s.tid)), txt('span', ' got', 'muted')); col.append(h);
-          s.got.forEach(g => { const li = txt('div', null, 'p'); li.append(txt('span', g.name), txt('span', f0(g.pts) + ' pts · ' + g.n + ' game' + (g.n === 1 ? '' : 's'), 'muted')); col.append(li); });
+          s.got.forEach(g => { const li = txt('div', null, 'p'); li.append(txt('span', g.name), txt('span', f0(g.pts) + ' pts · ' + g.n + ' game' + (g.n === 1 ? '' : 's') + (g.n ? ' · ' + f1(g.pts / g.n) + ' avg' : ''), 'muted')); col.append(li); });
           col.append(txt('div', 'Total ' + f0(s.tot) + (s.tot === lead && sides.some(z => z.tot < lead) ? ' · ahead by ' + f0(lead - d3.min(sides, z => z.tot)) : ''), 't'));
           cols.append(col);
         });
@@ -658,6 +659,12 @@ function drawAdvanced() {
       });
     }
   }
+
+  // ---- who scored for whom, trades, pickups, bench, records
+  const own = env.own && env.own();
+  if (own && own.stints) drawOwnership({ M: own, sec: SEC.moves, records: SEC.records, card, env, my, cur, mu, gl, T });
+  const led = [...SEC.moves.children].find(c => c.textContent.startsWith('Trade ledger')); if (led) SEC.moves.append(led); // long, so it goes last
+  if (!SEC.moves.children.length) SEC.moves.parentElement.remove();
 
   // ---- P1. Fantasy points per minute leaders
   if (ok('player_games') && ok('player_pool')) {

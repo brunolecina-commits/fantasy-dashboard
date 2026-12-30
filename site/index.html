@@ -233,6 +233,28 @@
     <div id="adv"></div>
   </section>
 
+  <!-- ================= DRAFT VS NOW ================= -->
+  <section class="fx-page" id="draft" hidden>
+    <p class="fx-intro">What if you had never made a move? Each team's draft against its roster today.</p>
+    <div class="fx-ctl"><label>Team <select id="dr-team" aria-label="Team"></select></label></div>
+    <div class="fx-card fx-wide" id="dr-top"></div>
+    <nav class="fx-jump" aria-label="On this page"><button data-jump="dr-straight-h">Straight up</button><button data-jump="dr-man-h">Man for man</button><button data-jump="dr-if-h">What if</button><button data-jump="dr-picks-h">The picks</button><button data-jump="dr-built-h">Current roster</button><button data-jump="dr-league-h">Every team</button><button data-jump="dr-steals-h">Steals &amp; letdowns</button></nav>
+    <h2 class="fx-sec" id="dr-straight-h">Straight up</h2>
+    <div class="fx-card fx-wide" id="dr-straight"></div>
+    <h2 class="fx-sec" id="dr-man-h">Man for man</h2>
+    <div class="fx-card fx-wide"><p class="fx-note">Best player against best player, second against second and so on, by expected points per game (season average, ESPN projection and his last 5 games). Injuries are ignored.</p><div id="dr-man"></div></div>
+    <h2 class="fx-sec" id="dr-if-h">What if you kept the draft team?</h2>
+    <div class="fx-card fx-wide"><p class="fx-note">For every finished day, the draft roster's best legal lineup is picked by ESPN's season projection from the drafted players who played, then scored with their real games. It never sits someone who played for someone who didn't, so the draft team gets a small head start over a real manager. Opponents keep their real scores. The line shows real points minus draft-team points.</p><div id="dr-if"></div></div>
+    <h2 class="fx-sec" id="dr-picks-h">What happened to every pick</h2>
+    <div class="fx-card fx-wide" id="dr-picks"></div>
+    <h2 class="fx-sec" id="dr-built-h">How the current roster was built</h2>
+    <div class="fx-card fx-wide" id="dr-built"></div>
+    <h2 class="fx-sec" id="dr-league-h">Every team</h2>
+    <div class="fx-card fx-wide"><p class="fx-note">Tap a team to see its comparison.</p><div id="dr-league"></div></div>
+    <h2 class="fx-sec" id="dr-steals-h">Steals &amp; letdowns</h2>
+    <div class="fx-card fx-wide"><p class="fx-note">Where each player was picked against where he ranks in season points among all 130 drafted players. Missed games count against him.</p><div id="dr-steals"></div></div>
+  </section>
+
   <!-- ================= SCORECARD ================= -->
   <section class="fx-page" id="score" hidden>
     <p class="fx-intro">Is the advice worth following? Every clear call, checked against what the players actually scored afterwards, plus how your own moves worked out.</p>

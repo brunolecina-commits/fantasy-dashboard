@@ -21,7 +21,7 @@ function bestLineup(list) { // items need .positions ("PG,SG") and .v; returns t
 const lineupSum = list => d3.sum(bestLineup(list), p => p.v);
 
 // ---------- data & state ----------
-const FILES = ['meta', 'teams', 'matchups', 'daily', 'players', 'game_log', 'nba_schedule', 'activity', 'player_pool', 'player_games', 'derived', 'history', 'status', 'nba_days', 'scorecard'];
+const FILES = ['meta', 'teams', 'matchups', 'daily', 'players', 'game_log', 'nba_schedule', 'activity', 'player_pool', 'player_games', 'derived', 'history', 'status', 'nba_days', 'scorecard', 'moves'];
 let RAW = {}, DATA = {}, DER = { teams: [], ev: {} }, HIST = { days: [], owned: {} };
 let EVM = new Map(), DM = new Map(), PINFO_M = new Map(), GAMES = new Set(), RISE = new Map(), SEASON_G = new Set();
 const PARAMS = {};
@@ -297,7 +297,7 @@ function teamCell(name, id, cls) { const td = txt('td', null, 'fx-tc' + (cls ? '
 // ---------- tabs ----------
 // Six sections; some hold several pages, shown as a second row of buttons.
 const NAV = [['Today', [['today', 'Today']]], ['My team', [['me', 'My team']]], ['Moves', [['stream', 'Pickups'], ['trade', 'Trade machine'], ['moves', 'All moves']]],
-  ['League', [['week', 'This week'], ['standings', 'Standings'], ['teams', 'Teams']]], ['Players', [['players', 'Players']]], ['Stats', [['advanced', 'League stats'], ['score', 'Scorecard']]]];
+  ['League', [['week', 'This week'], ['standings', 'Standings'], ['teams', 'Teams']]], ['Players', [['players', 'Players']]], ['Stats', [['advanced', 'League stats'], ['draft', 'Draft vs now'], ['score', 'Scorecard']]]];
 const TABS = NAV.flatMap(([, ps]) => ps.map(p => p[0])), LAST = {};
 let INLINE = null; // open in-place player detail: { pid, scope }
 const fromHash = () => { const h = location.hash.slice(1).replace(/^trends$/, 'standings'); return TABS.includes(h) ? h : 'today'; };
@@ -467,13 +467,21 @@ function inlineAt(pid, anchor) {
     const td = document.createElement('td'); td.colSpan = n; const inner = txt('div', null, 'fx-inline-in');
     const wrap = anchor.closest('.fx-tbl-wrap') || anchor.closest('table').parentElement, w = Math.max(300, (wrap && wrap.clientWidth) || 600);
     inner.style.width = (w - 4) + 'px'; td.append(inner); tr.append(td); anchor.after(tr);
-    playerDetail(inner, pid, w - 30); return tr;
+    playerDetail(inner, pid, w - 30); journey(inner, pid); return tr;
   }
   const grid = anchor.parentElement, top = anchor.offsetTop; let last = anchor;
   for (let s = anchor.nextElementSibling; s && s.offsetTop === top && !s.classList.contains('fx-inline'); s = s.nextElementSibling) last = s;
   const box = txt('div', null, 'fx-inline fx-inline-card'); box.dataset.inline = pid;
   const inner = txt('div', null, 'fx-inline-in'); box.append(inner); last.after(box);
-  playerDetail(inner, pid, Math.max(280, (grid.clientWidth || 600) - 30)); return box;
+  playerDetail(inner, pid, Math.max(280, (grid.clientWidth || 600) - 30)); journey(inner, pid); return box;
+}
+// every fantasy team he has been on this season, in order (from moves.json)
+function journey(host, pid) {
+  const s = (RAW.moves?.stints || []).filter(x => x.id === pid); if (!s.length) return;
+  const d = txt('div', null, 'fx-journey'); d.append(txt('div', 'Fantasy teams this season', 'h'));
+  s.forEach(x => { const l = txt('div', null, 'r'), how = x.how === 'Draft' ? 'drafted, pick ' + x.pick : x.how === 'Trade' ? 'traded for ' + (x.inFor || []).join(', ') : x.how === 'Waiver' ? 'waiver claim' : 'picked up';
+    l.append(teamDot(x.team), txt('b', teamName(x.team)), txt('span', ' ' + how + ' · ' + (x.how === 'Draft' ? 'draft day' : x.d <= 0 ? 'preseason' : dayLbl(x.d)) + ' to ' + (x.to == null ? 'now' : x.to <= 0 ? 'preseason' : dayLbl(x.to)), 'muted'), txt('span', f0(x.pts) + ' pts in ' + x.g + ' start' + (x.g === 1 ? '' : 's') + (x.bpts ? ', ' + f0(x.bpts) + ' on the bench' : ''), 'p')); d.append(l); });
+  host.append(d);
 }
 function openPlayer(pid, anchor) {
   if (INLINE && INLINE.pid === pid && anchor.classList.contains('fx-open')) { closeInline(); INLINE = null; return; } // second tap closes
@@ -729,7 +737,7 @@ function cumChart(host, ids, names, cols, days, val2, m) {
 
 // ---------- season trend & advanced stats (advanced.js) ----------
 const { default: makeAdvanced } = await import('./advanced.js' + new URL(import.meta.url).search);
-const { drawAdvanced, seasonTrend } = makeAdvanced({ rows, meta, MY, P, setParams, txt, makeTable, teamCell, teamName, ftCol, dayLbl, bestLineup, effDay: t => effDay(t), derived: () => DER.teams || [] });
+const { drawAdvanced, seasonTrend } = makeAdvanced({ rows, meta, MY, P, setParams, txt, makeTable, teamCell, teamName, ftCol, dayLbl, bestLineup, effDay: t => effDay(t), derived: () => DER.teams || [], own: () => RAW.moves, nameCell, openPlayer });
 const closeBig = () => { document.querySelectorAll('body > .fx-trend-wrap.fx-big').forEach(e => e.remove()); document.documentElement.style.overflow = ''; };
 
 // ---------- today (today.js) ----------
@@ -918,6 +926,9 @@ const drawTrade = makeTrade({ d3, $, rows, meta, MY, P, setParams, draw: () => d
 
 const { default: makeScorecard } = await import('./scorecard.js' + new URL(import.meta.url).search);
 const drawScorecard = makeScorecard({ $, meta, rows, teamName, teamCell, txt, tile, makeTable, data: () => RAW.scorecard });
+
+const { default: makeDraft } = await import('./draft.js' + new URL(import.meta.url).search);
+const drawDraft = makeDraft({ $, meta, MY, P, setParams, txt, makeTable, nameCell, teamCell, teamName, ftCol, dayLbl, openPlayer: (...x) => openPlayer(...x), placeTip, data: () => RAW.moves });
 
 // ---------- STANDINGS ----------
 $('#luck-week').addEventListener('change', () => setParams({ luck: Number($('#luck-week').value) }));
@@ -1131,7 +1142,7 @@ function draw() {
   const scrollY = window.scrollY;
   GBY = null;
   if (tab !== 'me' && tab !== 'teams') closeBig();
-  ({ today: drawTodayPage, me: drawMe, week: drawWeek, stream: drawStream, trade: drawTrade, standings: () => { drawStandings(); drawTrends(); }, teams: drawTeams, players: drawPlayers, moves: drawMoves, advanced: drawAdv, score: () => { drawStream(); drawScorecard(); } })[tab]();
+  ({ today: drawTodayPage, me: drawMe, week: drawWeek, stream: drawStream, trade: drawTrade, standings: () => { drawStandings(); drawTrends(); }, teams: drawTeams, players: drawPlayers, moves: drawMoves, advanced: drawAdv, draft: drawDraft, score: () => { drawStream(); drawScorecard(); } })[tab]();
   applyRosterView(); applySorts(); reopenInline();
   window.scrollTo(0, scrollY);
 }

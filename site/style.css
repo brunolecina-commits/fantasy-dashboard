@@ -368,3 +368,21 @@ details.fx-injgrp > .fx-cards { margin: 4px 0 0; }
 .fx-how summary { font-size: var(--fs-caption); color: var(--color-fg-muted); cursor: pointer; width: fit-content; }
 .fx-how[open] summary { margin-bottom: var(--gap-xs); }
 .fx-adv-h { scroll-margin-top: 104px; }
+
+/* draft vs now */
+.fx-mm { display: grid; grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr); gap: 6px 10px; align-items: center; font-size: var(--fs-caption); font-variant-numeric: tabular-nums; }
+.fx-mm .h { color: var(--color-fg-muted); font-weight: var(--fw-medium); }
+.fx-mm .a, .fx-mm .b { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; min-width: 0; }
+.fx-mm .h.a, .fx-mm .h.b { display: block; } .fx-mm .h.a { text-align: right; }
+.fx-mm .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-mm .a .n { text-align: right; } .fx-mm .b .n { order: 2; } .fx-mm .b { grid-template-columns: auto minmax(0, 1fr); }
+.fx-mm b { font-weight: 400; color: var(--color-fg-muted); } .fx-mm .win b, .fx-mm .win .n { font-weight: var(--fw-medium); color: var(--color-fg); }
+.fx-mm i { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--chart-muted); order: 3; margin-top: 2px; } .fx-mm .a i { justify-self: end; }
+.fx-mm .k { text-align: center; color: var(--color-fg-muted); }
+.fx-mm-sum { margin: 0 0 var(--gap-md); }
+.fx td.fx-wraptd { white-space: normal; min-width: 14rem; }
+.fx-journey { margin-top: var(--gap-md); border-top: 1px solid var(--color-border-line); padding-top: var(--gap-sm); font-size: var(--fs-caption); white-space: normal; }
+.fx-journey .h { color: var(--color-fg-muted); font-weight: var(--fw-medium); margin-bottom: 4px; }
+.fx-journey .r { padding: 3px 0; } .fx-journey .p { display: block; padding-left: 16px; color: var(--color-fg-muted); }
+.fx-path { display: flex; flex-wrap: wrap; gap: 2px 8px; white-space: normal; min-width: 13rem; } .fx-path span { white-space: nowrap; }
+@media (max-width: 600px) { #dr-straight td, #dr-straight th { padding-inline: 4px; } #dr-straight td:first-child { white-space: normal; } .fx-path { min-width: 7rem; } }

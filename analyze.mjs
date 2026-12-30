@@ -2,6 +2,7 @@
 // Usage: node analyze.mjs site/data history
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { activate, bestSwaps } from "./site/today.js";
+import { build as buildMoves } from "./moves.mjs";
 import { ROSTER_MAX, CENTER_MAX, bestLineup, expected, availability, avgOf, median, phi } from "./site/lib.js";
 
 const [dataDir, histDir, rawPath] = [process.argv[2], process.argv[3], process.argv[4]];
@@ -150,7 +151,6 @@ writeFileSync(`${dataDir}/scorecard.json`, JSON.stringify({ advice, picks: pk.pi
 // the draft: kept for good once ESPN has given it to us
 const rawAll = rawPath && existsSync(rawPath) ? JSON.parse(readFileSync(rawPath, "utf8")) : {}, dp = `${histDir}/draft.json`;
 if (rawAll.draft?.length && !existsSync(dp)) writeFileSync(dp, JSON.stringify(rawAll.draft));
-writeFileSync(`${dataDir}/draft.json`, JSON.stringify({ picks: rawAll.draft || [], info: rawAll.dinfo || {} }));
 // injury changes for rostered players: last known status plus a log of the past week
 const sp = `${histDir}/status.json`, nowMs = new Date(meta.pulled_at).getTime();
 const st = existsSync(sp) ? JSON.parse(readFileSync(sp, "utf8")) : { since: nowMs, last: {}, log: [] };
@@ -165,3 +165,9 @@ if (rawPath && existsSync(rawPath)) { // settled days' player lines, so later pu
   if (cache && (!existsSync(cp) || Object.keys(JSON.parse(readFileSync(cp, "utf8")).days).length !== Object.keys(cache.days).length)) writeFileSync(cp, JSON.stringify(cache));
 }
 console.log("derived ok;", derived.teams.map(t => `${T[t.team_id].abbrev} ${Math.round(t.playoff * 100)}%`).join(", "));
+// ownership history and draft day vs now; a problem here never stops an update
+if (rawAll.draft?.length) try {
+  const mv = buildMoves({ meta, teams, matchups, daily, players, pool, log: load("game_log"), activity, draft: rawAll.draft, info: rawAll.dinfo || {}, games: rawAll.tracked || {}, ev, nbaDays: load("nba_days") });
+  writeFileSync(`${dataDir}/moves.json`, JSON.stringify(mv));
+  console.log("moves ok;", mv.stints.length, "stints, unmatched games", mv.check.lost, "wrong owners", mv.check.wrong.join(", ") || "none");
+} catch (e) { console.error("moves failed:", e.message); }
