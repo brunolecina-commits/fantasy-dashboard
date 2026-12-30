@@ -145,7 +145,12 @@ const advice = existsSync(`${histDir}/advice.json`) ? JSON.parse(readFileSync(`$
 const tracked = rawPath && existsSync(rawPath) ? JSON.parse(readFileSync(rawPath, "utf8")).tracked || {} : {};
 [...advice, ...pk.picks].forEach(e => [...e.get, ...e.give].forEach(([id]) => { if (!tracked[id] && gamesBy[id]) tracked[id] = gamesBy[id].map(g => [g.day, g.fpts, g.min]); }));
 if (Object.keys(tracked).length) writeFileSync(`${histDir}/games.json`, JSON.stringify(Object.fromEntries(Object.entries(tracked).map(([k, v]) => [k, v.filter(g => g[0] < meta.today_day)]))));
-writeFileSync(`${dataDir}/scorecard.json`, JSON.stringify({ advice, picks: pk.picks, weeks: pk.weeks, games: tracked }));
+const called = new Set([...advice, ...pk.picks].flatMap(e => [...e.get, ...e.give].map(x => String(x[0])))); // the page only needs games for players in a call
+writeFileSync(`${dataDir}/scorecard.json`, JSON.stringify({ advice, picks: pk.picks, weeks: pk.weeks, games: Object.fromEntries(Object.entries(tracked).filter(([k]) => called.has(k))) }));
+// the draft: kept for good once ESPN has given it to us
+const rawAll = rawPath && existsSync(rawPath) ? JSON.parse(readFileSync(rawPath, "utf8")) : {}, dp = `${histDir}/draft.json`;
+if (rawAll.draft?.length && !existsSync(dp)) writeFileSync(dp, JSON.stringify(rawAll.draft));
+writeFileSync(`${dataDir}/draft.json`, JSON.stringify({ picks: rawAll.draft || [], info: rawAll.dinfo || {} }));
 // injury changes for rostered players: last known status plus a log of the past week
 const sp = `${histDir}/status.json`, nowMs = new Date(meta.pulled_at).getTime();
 const st = existsSync(sp) ? JSON.parse(readFileSync(sp, "utf8")) : { since: nowMs, last: {}, log: [] };

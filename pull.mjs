@@ -84,10 +84,24 @@ const games = {};
 P.settings.proTeams.forEach(t => { const out = []; for (let d = sp; d <= sp + 14; d++) (t.proGamesByScoringPeriod?.[d] || []).forEach(g => { const home = g.homeProTeamId === t.id; out.push(d + (home ? "v" : "@") + pro[home ? g.awayProTeamId : g.homeProTeamId]); }); games[t.abbrev] = out.join(","); });
 const S = await j(`${base}?view=mScoreboard&view=mMatchup`);
 const daily = {}; S.schedule.filter(x => x.matchupPeriodId <= mp).forEach(x => [x.home, x.away].forEach(s => { if (s) daily[s.teamId] = Object.assign(daily[s.teamId] || {}, s.pointsByScoringPeriod || {}); }));
-const f = { topics: { filterType: { value: ["ACTIVITY_TRANSACTIONS"] }, limit: 200, limitPerMessageSet: { value: 25 }, offset: 0, sortMessageDate: { sortPriority: 1, sortAsc: false }, sortFor: { sortPriority: 2, sortAsc: false }, filterIncludeMessageTypeIds: { value: [178, 180, 179, 239, 181, 244, 245] } } };
-const A = await j(`${base}/communication/?view=kona_league_communication`, { "x-fantasy-filter": JSON.stringify(f) });
+// league activity, all pages: ESPN hands out at most 200 entries at a time
+const topics = [];
+for (let off = 0; off < 2000; off += 200) {
+  const f = { topics: { filterType: { value: ["ACTIVITY_TRANSACTIONS"] }, limit: 200, limitPerMessageSet: { value: 25 }, offset: off, sortMessageDate: { sortPriority: 1, sortAsc: false }, sortFor: { sortPriority: 2, sortAsc: false }, filterIncludeMessageTypeIds: { value: [178, 180, 179, 239, 181, 244, 245] } } };
+  const got = (await j(`${base}/communication/?view=kona_league_communication`, { "x-fantasy-filter": JSON.stringify(f) })).topics || [];
+  topics.push(...got.filter(t => !topics.some(u => u.id === t.id)));
+  if (got.length < 200) break;
+}
+const A = { topics };
+// the draft never changes, so it is fetched once and kept in history/draft.json: [overall pick, round, pick in round, team, player id]
+let draft = existsSync("history/draft.json") ? JSON.parse(readFileSync("history/draft.json", "utf8")) : [];
+if (!draft.length) {
+  const r = await fetch(`${base}?view=mDraftDetail`, { headers: { Cookie: cookie, Accept: "application/json" } }).catch(() => null);
+  if (r && r.ok) draft = ((await r.json()).draftDetail?.picks || []).filter(p => p.playerId > 0).map(p => [p.overallPickNumber, p.roundId, p.roundPickNumber, p.teamId, p.playerId]);
+  console.error(`draft: ${draft.length} picks`);
+}
 const act = (A.topics || []).map(t => [t.date, t.messages.map(m => [m.messageTypeId, m.targetId, m.from ?? "", m.to ?? ""].join(":")).join("|")]);
-const need = [...new Set(act.flatMap(a => a[1].split("|").map(x => +x.split(":")[1])))].filter(id => !names[id]);
+const need = [...new Set([...act.flatMap(a => a[1].split("|").map(x => +x.split(":")[1])), ...draft.map(p => p[4])])].filter(id => !names[id]);
 const extra = {};
 if (need.length) { const arr = await j(`${host}/players?view=players_wl`, { "x-fantasy-filter": JSON.stringify({ filterIds: { value: need } }) }); (Array.isArray(arr) ? arr : []).forEach(p => extra[p.id] = p.fullName); }
 // player pool: all rostered players + free agents/waivers, with last 10 games. Of the top 250 free agents by season total, keep the
@@ -101,16 +115,21 @@ const pool = [...await kq(["ONTEAM"], 200), ...await kq(["FREEAGENT", "WAIVERS"]
   return [p.id, p.fullName, e.onTeamId || 0, e.status === "ONTEAM" ? "" : e.status === "WAIVERS" ? "W" : "FA", pro[p.proTeamId] || "FA", p.eligibleSlots.filter(x => x <= 4).map(x => eligN[x]).join(","), p.injuryStatus === "ACTIVE" || !p.injuryStatus ? "" : p.injuryStatus === "DAY_TO_DAY" ? "DTD" : p.injuryStatus, r1(p.ownership?.percentOwned), e.ratings?.["0"]?.totalRanking || 0, a?.stats?.["42"] || 0, Math.round(a?.appliedTotal || 0), r1(a?.appliedAverage), r1(pr?.appliedAverage), Math.round(pr?.appliedTotal || 0), [0, 6, 3, 2, 1, 17, 11, 40].map(k => r1(av[k])).concat([r1((av[19] || 0) * 100)]).join(","), g, [0, 6, 3, 2, 1, 17, 11, 40].map(k => r1((pr?.averageStats || {})[k])).join(",")]; });
 // full game logs for every player in the advice scorecard, whoever owns him now: [day, points, minutes]
 const adv = existsSync("history/advice.json") ? JSON.parse(readFileSync("history/advice.json", "utf8")) : [], pk0 = existsSync("history/picks.json") ? JSON.parse(readFileSync("history/picks.json", "utf8")) : { picks: [] };
-const trackIds = [...new Set([...adv, ...pk0.picks].flatMap(e => [...e.get, ...e.give].map(x => x[0])))];
+const trackIds = [...new Set([...[...adv, ...pk0.picks].flatMap(e => [...e.get, ...e.give].map(x => x[0])), ...draft.map(p => p[4])])];
+const dinfo = {}; // drafted players' season line, whoever owns them now: [name, NBA team, positions, average, games, total, projected average, status]
 const tracked = existsSync("history/games.json") ? JSON.parse(readFileSync("history/games.json", "utf8")) : {};
 const keepGames = (id, list) => { const m = new Map((tracked[id] || []).map(g => [g[0], g])); list.forEach(g => m.set(g[0], g)); tracked[id] = [...m.values()].sort((a, b) => a[0] - b[0]); };
 { // days he was on anyone's roster, from the saved season log (no minutes there: 1 = played)
   const want = new Set(trackIds); for (const [d, day] of Object.entries(cache.days)) for (const [pid, pts] of day.log) if (want.has(pid) && !(tracked[pid] || []).some(g => g[0] === +d)) keepGames(pid, [[+d, pts, pts ? 1 : 0]]); }
 for (let i = 0; i < trackIds.length; i += 25) { // ESPN refuses long logs, so step down until it answers; a failure here never stops an update
   for (const n of [60, 40, 30, 20, 10]) {
-    const r = await fetch(`${base}?view=kona_player_info&scoringPeriodId=${sp}`, { headers: { Cookie: cookie, Accept: "application/json", "x-fantasy-filter": JSON.stringify({ players: { filterIds: { value: trackIds.slice(i, i + 25) }, filterStatsForTopScoringPeriodIds: { value: n, additionalValue: ["00" + SEASON] } } }) } }).catch(() => null);
+    const r = await fetch(`${base}?view=kona_player_info&scoringPeriodId=${sp}`, { headers: { Cookie: cookie, Accept: "application/json", "x-fantasy-filter": JSON.stringify({ players: { filterIds: { value: trackIds.slice(i, i + 25) }, filterStatsForTopScoringPeriodIds: { value: n, additionalValue: ["00" + SEASON, "10" + SEASON] } } }) } }).catch(() => null);
     if (!r || !r.ok) { console.error(`scorecard logs: ${n} days refused (${r ? r.status : "no answer"})`); continue; }
-    ((await r.json()).players || []).forEach(e => keepGames(e.player.id, (e.player.stats || []).filter(x => x.statSplitTypeId === 5 && x.seasonId === SEASON && x.statSourceId === 0).map(x => [x.scoringPeriodId, Math.round(x.appliedTotal || 0), Math.round(x.stats?.["40"] || 0)])));
+    ((await r.json()).players || []).forEach(e => {
+      const p = e.player, q = k => (p.stats || []).find(x => x.id === k), a = q("00" + SEASON), pr = q("10" + SEASON);
+      dinfo[p.id] = [p.fullName, pro[p.proTeamId] || "FA", p.eligibleSlots.filter(x => x <= 4).map(x => eligN[x]).join(","), r1(a?.appliedAverage), a?.stats?.["42"] || 0, r1(a?.appliedTotal), r1(pr?.appliedAverage), p.injuryStatus === "ACTIVE" || !p.injuryStatus ? "" : p.injuryStatus === "DAY_TO_DAY" ? "DTD" : p.injuryStatus];
+      keepGames(e.player.id, (e.player.stats || []).filter(x => x.statSplitTypeId === 5 && x.seasonId === SEASON && x.statSourceId === 0).map(x => [x.scoringPeriodId, Math.round(x.appliedTotal || 0), Math.round(x.stats?.["40"] || 0)]));
+    });
     console.error(`scorecard logs: got ${n} days`); break;
   }
 }
@@ -126,7 +145,7 @@ const addLimit = acq.matchupAcquisitionLimit > 0 ? acq.matchupAcquisitionLimit *
 process.stdout.write(JSON.stringify({ lg: L.settings.name, addLimit, sp, mp, reg: L.settings.scheduleSettings.matchupPeriodCount, po: L.settings.scheduleSettings.playoffTeamCount, at: Date.now(),
   teams: L.teams.map(t => [t.id, (t.name || "").trim(), t.abbrev, t.record.overall.wins, t.record.overall.losses, t.record.overall.pointsFor]),
   sched: L.schedule.map(m => [m.matchupPeriodId, m.home?.teamId, m.away?.teamId, m.home?.totalPointsLive ?? m.home?.totalPoints, m.away?.totalPointsLive ?? m.away?.totalPoints]),
-  daily, tracked, tips, nbaDays, centers: [...centers],
+  daily, tracked, draft, dinfo, tips, nbaDays, centers: [...centers],
   pl: Object.entries(players).map(([id, p]) => [+id, p.n, p.t, p.slot, p.el, p.pro, p.inj === "ACTIVE" ? "" : p.inj === "DAY_TO_DAY" ? "DTD" : p.inj, p.avg, p.gp, p.pavg, Object.entries(p.g).filter(([d, g]) => g[0] !== 0 || g[1] !== "IR").map(([d, g]) => d + ":" + g[0] + ":" + g[1] + ":" + g[2]).join("|")]),
   games, act, names: extra, pool: poolKept, tproj, pog, miss: Object.values(miss).map(v => [v[0], v[1], v[2], Math.round(v[3])]), cache,
   ex: Object.entries(ex).map(([id, p]) => [+id, p.n, p.pro, p.el, p.pavg, Object.entries(p.g).filter(([d, g]) => g[0] !== 0 || g[1] !== "IR").map(([d, g]) => d + ":" + g[0] + ":" + g[1] + ":" + g[2]).join("|")]) }));
