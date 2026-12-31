@@ -296,7 +296,7 @@ function teamCell(name, id, cls) { const td = txt('td', null, 'fx-tc' + (cls ? '
 
 // ---------- tabs ----------
 // Six sections; some hold several pages, shown as a second row of buttons.
-const NAV = [['Today', [['today', 'Today']]], ['My team', [['me', 'My team']]], ['Moves', [['stream', 'Pickups'], ['trade', 'Trade machine'], ['moves', 'All moves']]],
+const NAV = [['Today', [['today', 'Today'], ['live', 'Live']]], ['My team', [['me', 'My team']]], ['Moves', [['stream', 'Pickups'], ['trade', 'Trade machine'], ['moves', 'All moves']]],
   ['League', [['week', 'This week'], ['standings', 'Standings'], ['teams', 'Teams']]], ['Players', [['players', 'Players']]], ['Stats', [['advanced', 'League stats'], ['draft', 'Draft vs now'], ['score', 'Scorecard']]]];
 const TABS = NAV.flatMap(([, ps]) => ps.map(p => p[0])), LAST = {};
 let INLINE = null; // open in-place player detail: { pid, scope }
@@ -313,7 +313,7 @@ function showTab(t) {
   if (t !== tab) { closeBig(); delete PARAMS.big; }
   tab = t; history.replaceState(null, '', '#' + t);
   drawNav(); TABS.forEach(id => { document.getElementById(id).hidden = id !== t; });
-  draw();
+  draw(); if (t === 'live') LIVE?.wake();
 }
 $('#nav').addEventListener('click', ev => { const b = ev.target.closest('button'); if (!b) return; const top = $('#nav').offsetTop; showTab(b.dataset.tab || LAST[b.dataset.group] || NAV[b.dataset.group][1][0][0]); if (window.scrollY > top) window.scrollTo({ top }); });
 window.addEventListener('hashchange', () => { if (fromHash() !== tab) showTab(fromHash()); });
@@ -321,24 +321,27 @@ document.addEventListener('click', ev => { const b = ev.target.closest('[data-ju
 // long explanations fold away behind a link so the numbers come first
 document.querySelectorAll('.fx-page .fx-note').forEach(n => { if (n.textContent.length < 150 && n.id !== 'st-best-note') return; const d = txt('details', null, 'fx-how'); n.replaceWith(d); d.append(txt('summary', 'How this works'), n); });
 
+let LIVE = null; // live scoring, set up at the bottom of the file
 // ---------- scoreboard (every page) ----------
 const lighten = c => `color-mix(in srgb, ${c} 72%, white)`; // team colours need a lift on navy
 function drawScorebug() {
   document.body.dataset.page = tab;
-  const host = $('#scorebug'), m = meta(), r = rows('week_board').find(x => x.team_id === MY());
+  const host = $('#scorebug'), m = meta(); let r = rows('week_board').find(x => x.team_id === MY());
   host.hidden = !r; if (!r) return;
+  const lv = LIVE && LIVE.now(MY()); // live numbers when games are on, otherwise the last update's
+  if (lv) r = { ...r, pts: Math.round(lv.A.pts), opp_pts: Math.round(lv.B.pts), win: lv.win, proj_final: Math.round(lv.A.final), opp_proj_final: Math.round(lv.B.final) };
   const o = rows('week_board').find(x => x.team_id === r.opp_id) || {}, cols = pairCols(r.team_id, r.opp_id).map(lighten);
   const rec = id => (rows('standings').find(x => x.team_id === id) || {}).record || '';
   const side = (cls, id, pts, other) => { const t = txt('span', null, 't ' + cls + (pts < other ? ' behind' : '')), n = txt('span', teamName(id), 'n'); n.append(txt('small', rec(id))); t.append(n, txt('span', f0(pts), 's')); return t; };
   const mid = txt('span', null, 'mid'), odds = txt('span', null, 'odds'), bar = txt('span', null, 'bar'), cap = txt('span', null, 'cap');
   odds.append(txt('span', pct(r.win) + ' to win'), txt('span', pct(1 - r.win)));
   [r.win, 1 - r.win].forEach((v, i) => { const b = document.createElement('i'); b.style.cssText = `width:${100 * v}%;background:${cols[i]}`; bar.append(b); });
-  cap.append(txt('span', f0(r.proj_final)), txt('span', 'projected final, week ' + m.week), txt('span', f0(r.opp_proj_final)));
+  cap.append(txt('span', f0(r.proj_final)), txt('span', (lv && lv.on ? 'live, projected final' : 'projected final, week ' + m.week)), txt('span', f0(r.opp_proj_final)));
   mid.append(odds, bar, cap);
   host.replaceChildren(side('a', r.team_id, r.pts, r.opp_pts), mid, side('b', r.opp_id, r.opp_pts, r.pts));
   host.setAttribute('aria-label', `Week ${m.week}: ${teamName(r.team_id)} ${r.pts}, ${teamName(r.opp_id)} ${r.opp_pts}. ${pct(r.win)} chance to win. Open this week's matchups.`);
 }
-$('#scorebug').addEventListener('click', () => { if (!meta()) return; delete PARAMS.match; showTab('week'); window.scrollTo({ top: 0 }); });
+$('#scorebug').addEventListener('click', () => { if (!meta()) return; delete PARAMS.match; delete PARAMS.lteam; showTab(LIVE.now(MY())?.on ? 'live' : 'week'); window.scrollTo({ top: 0 }); });
 
 // ---------- shared pieces ----------
 function irAlert(host) {
@@ -1172,7 +1175,7 @@ function stamp() {
   const m = meta(); if (!m) return;
   const age = Math.round((Date.now() - new Date(m.pulled_at)) / 60000), el = $('#asof'); el.replaceChildren();
   el.append('Updated ' + m.pulled_label + ' (' + (age < 1 ? 'just now' : age < 60 ? age + ' min ago' : age < 1440 ? Math.round(age / 60) + ' h ago' : Math.round(age / 1440) + ' d ago') + ')');
-  if (age > 90 && Date.now() > tipOf(m.today_day) && rows('nba_schedule').some(g => g.day === m.today_day)) el.append(' ', txt('span', 'Scores may have changed since.', 'stale'));
+  if (age > 90 && !(LIVE && LIVE.now(MY())) && Date.now() > tipOf(m.today_day) && rows('nba_schedule').some(g => g.day === m.today_day)) el.append(' ', txt('span', 'Scores may have changed since.', 'stale'));
   else if (age > 900) el.append(' ', txt('span', 'Updates look stuck: the ESPN cookies may have expired.', 'stale'));
   $('#lgname').textContent = m.league;
 }
@@ -1182,7 +1185,7 @@ function draw() {
   const scrollY = window.scrollY;
   GBY = null;
   if (tab !== 'me' && tab !== 'teams') closeBig();
-  ({ today: drawTodayPage, me: drawMe, week: drawWeek, stream: drawStream, trade: drawTrade, standings: () => { drawStandings(); drawTrends(); }, teams: drawTeams, players: drawPlayers, moves: drawMoves, advanced: drawAdv, draft: drawDraft, score: () => { drawStream(); drawScorecard(); } })[tab]();
+  ({ today: drawTodayPage, live: () => LIVE.draw(), me: drawMe, week: drawWeek, stream: drawStream, trade: drawTrade, standings: () => { drawStandings(); drawTrends(); }, teams: drawTeams, players: drawPlayers, moves: drawMoves, advanced: drawAdv, draft: drawDraft, score: () => { drawStream(); drawScorecard(); } })[tab]();
   drawScorebug(); applyRosterView(); applySorts(); tidyTables(); reopenInline();
   window.scrollTo(0, scrollY);
 }
@@ -1194,11 +1197,13 @@ function drawAdv() {
   jump.replaceChildren(...names.map((n, i) => { const b = txt('button', n); b.type = 'button'; b.addEventListener('click', () => { if (INLINE) { closeInline(); INLINE = null; } PARAMS.adv = n; show(i); b.scrollIntoView({ block: 'nearest', inline: 'center' }); }); return b; }));
   show(on);
 }
+const { default: makeLive } = await import('./live.js' + new URL(import.meta.url).search);
+LIVE = makeLive({ $, rows, meta, MY, P, setParams, txt, teamName, pairCols, ftCol, placeTip, tab: () => tab, abbr: id => rows('teams').find(t => t.team_id === id)?.abbrev || teamName(id), ev: id => DER.ev?.[id]?.ev, weekProj: id => (DER.teams || []).find(t => t.team_id === id)?.week_proj, onTick: () => { if (meta()) { drawScorebug(); stamp(); } } });
 async function start() {
   drawNav();
   TABS.forEach(id => { document.getElementById(id).hidden = id !== tab; });
   if (!(await load())) { $('#asof').textContent = 'no data yet: the first update hasn\'t finished'; return; }
-  draw();
+  draw(); LIVE.wake();
 }
 let lastW = window.innerWidth;
 window.addEventListener('resize', () => { if (Math.abs(window.innerWidth - lastW) > 40) { lastW = window.innerWidth; draw(); } });
