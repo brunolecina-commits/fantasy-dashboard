@@ -142,7 +142,7 @@ const acq = L.settings.acquisitionSettings || {};
 const w1 = mp === 1 ? 1 : 7 * mp - 7, w2 = 7 * mp - 1; let gameDays = 0;
 for (let d = w1; d <= w2; d++) if (P.settings.proTeams.some(t => (t.proGamesByScoringPeriod?.[d] || []).length)) gameDays++;
 const addLimit = acq.matchupAcquisitionLimit > 0 ? acq.matchupAcquisitionLimit * (acq.matchupLimitPerScoringPeriod ? gameDays : 1) : null;
-process.stdout.write(JSON.stringify({ lg: L.settings.name, addLimit, sp, mp, reg: L.settings.scheduleSettings.matchupPeriodCount, po: L.settings.scheduleSettings.playoffTeamCount, at: Date.now(),
+process.stdout.write(JSON.stringify({ lg: L.settings.name, addLimit, scoring: (L.settings.scoringSettings?.scoringItems || []).map(x => [x.statId, x.pointsOverrides?.["16"] ?? x.points]), sp, mp, reg: L.settings.scheduleSettings.matchupPeriodCount, po: L.settings.scheduleSettings.playoffTeamCount, at: Date.now(),
   teams: L.teams.map(t => [t.id, (t.name || "").trim(), t.abbrev, t.record.overall.wins, t.record.overall.losses, t.record.overall.pointsFor]),
   sched: L.schedule.map(m => [m.matchupPeriodId, m.home?.teamId, m.away?.teamId, m.home?.totalPointsLive ?? m.home?.totalPoints, m.away?.totalPointsLive ?? m.away?.totalPoints]),
   daily, tracked, draft, dinfo, tips, nbaDays, centers: [...centers],
