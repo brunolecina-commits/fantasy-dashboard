@@ -8,12 +8,14 @@ permissions:
   contents: write
   pages: write
   id-token: write
-concurrency:
-  group: pages
-  cancel-in-progress: false
 jobs:
   update:
     runs-on: ubuntu-latest
+    concurrency:            # one update at a time; the waiting job below doesn't hold this
+      group: pages
+      cancel-in-progress: false
+    outputs:
+      wait: ${{ steps.next.outputs.wait }}
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url || steps.deploy2.outputs.page_url }}
@@ -31,6 +33,9 @@ jobs:
         run: python3 build.py raw.json site/data
       - name: Projections, odds and daily history
         run: node analyze.mjs site/data history raw.json
+      - name: Decide when the next update should start
+        id: next
+        run: node next.mjs site/data/meta.json >> "$GITHUB_OUTPUT"
       - name: Save the daily history snapshot
         run: |
           git config user.name "dashboard-bot"
@@ -52,3 +57,30 @@ jobs:
       - id: deploy2
         if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
+
+  # GitHub skips many scheduled runs, so around games each update starts the next one (timing in next.mjs).
+  next:
+    needs: update
+    if: ${{ !cancelled() && (needs.update.result == 'failure' || needs.update.outputs.wait != '') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      WAIT: ${{ needs.update.outputs.wait }}
+      RESULT: ${{ needs.update.result }}
+    steps:
+      - run: |
+          runs="repos/$GH_REPO/actions/workflows/update.yml/runs"
+          if [ "$RESULT" = failure ]; then
+            WAIT=${WAIT:-30}
+            past=$(gh api "$runs?status=completed&per_page=2" --jq '[.workflow_runs[].conclusion] | join(",")')
+            if [ "$past" = "failure,failure" ]; then echo "Three failures in a row, leaving it to the schedule."; exit 0; fi
+          fi
+          echo "Next update in $WAIT minutes."
+          sleep "${WAIT}m"
+          newest=$(gh api "$runs?per_page=5" --jq '[.workflow_runs[] | select(.conclusion != "cancelled") | .id] | max')
+          if [ "$newest" -gt "$GITHUB_RUN_ID" ]; then echo "A newer update already ran and will start the next one."; exit 0; fi
+          gh api -X POST "repos/$GH_REPO/actions/workflows/update.yml/dispatches" -f ref=main
