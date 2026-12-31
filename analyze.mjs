@@ -146,6 +146,7 @@ const advice = existsSync(`${histDir}/advice.json`) ? JSON.parse(readFileSync(`$
 const tracked = rawPath && existsSync(rawPath) ? JSON.parse(readFileSync(rawPath, "utf8")).tracked || {} : {};
 [...advice, ...pk.picks].forEach(e => [...e.get, ...e.give].forEach(([id]) => { if (!tracked[id] && gamesBy[id]) tracked[id] = gamesBy[id].map(g => [g.day, g.fpts, g.min]); }));
 if (Object.keys(tracked).length) writeFileSync(`${histDir}/games.json`, JSON.stringify(Object.fromEntries(Object.entries(tracked).map(([k, v]) => [k, v.filter(g => g[0] < meta.today_day)]))));
+writeFileSync(`${dataDir}/season_games.json`, JSON.stringify(Object.fromEntries(Object.entries(tracked).map(([k, v]) => [k, v.filter(g => g[2] > 0)])))); // full game logs for the player charts
 const called = new Set([...advice, ...pk.picks].flatMap(e => [...e.get, ...e.give].map(x => String(x[0])))); // the page only needs games for players in a call
 writeFileSync(`${dataDir}/scorecard.json`, JSON.stringify({ advice, picks: pk.picks, weeks: pk.weeks, games: Object.fromEntries(Object.entries(tracked).filter(([k]) => called.has(k))) }));
 // the draft: kept for good once ESPN has given it to us

@@ -639,7 +639,7 @@ function drawAdvanced() {
       const { c, box } = card(SEC.moves, 'Trade ledger: who\'s winning each trade', 'Fantasy points each player has scored in a starting slot for his new team from the trade until he left that team (games = starts where he scored).' + fromLbl, 'activity game_log', true);
       const idOf = new Map(); [...pj.values()].forEach(p => idOf.set(p.player, p.player_id)); gl.forEach(r => { if (r.player) idOf.set(r.player, r.player_id); });
       const wrap = txt('div', null, 'fx-adv-trades'); box.append(wrap);
-      trades.forEach(([time, list]) => {
+      trades.forEach(([time, list], ti) => {
         const eff = effDay(time), sides = d3.groups(list, a => a.to_id).map(([tid, ps]) => {
           const got = ps.map(a => { const id = idOf.get(a.player); const rs = gl.filter(r => r.player_id === id && r.team_id === tid && r.day >= eff && startedSlot(r)); const st = (env.own && env.own()?.stints || []).find(s => s.id === id && s.team === tid && s.time === a.time); if (st) return { name: a.player, pts: st.pts, n: st.g }; return { name: a.player, pts: d3.sum(rs, r => r.pts), n: rs.filter(r => r.pts !== 0).length }; });
           return { tid, got, tot: d3.sum(got, g => g.pts) };
@@ -655,7 +655,9 @@ function drawAdvanced() {
           col.append(txt('div', 'Total ' + f0(s.tot) + (s.tot === lead && sides.some(z => z.tot < lead) ? ' · ahead by ' + f0(lead - d3.min(sides, z => z.tot)) : ''), 't'));
           cols.append(col);
         });
-        row.append(cols); wrap.append(row);
+        row.append(cols);
+        if (ti < 5) wrap.append(row);
+        else { let more = box.querySelector('.fx-more'); if (!more) { more = txt('details', null, 'fx-more'); more.append(txt('summary', 'Show the other ' + (trades.length - 5) + ' trades'), txt('div', null, 'fx-adv-trades')); box.append(more); } more.lastChild.append(row); }
       });
     }
   }

@@ -21,7 +21,7 @@ function bestLineup(list) { // items need .positions ("PG,SG") and .v; returns t
 const lineupSum = list => d3.sum(bestLineup(list), p => p.v);
 
 // ---------- data & state ----------
-const FILES = ['meta', 'teams', 'matchups', 'daily', 'players', 'game_log', 'nba_schedule', 'activity', 'player_pool', 'player_games', 'derived', 'history', 'status', 'nba_days', 'scorecard', 'moves'];
+const FILES = ['meta', 'teams', 'matchups', 'daily', 'players', 'game_log', 'nba_schedule', 'activity', 'player_pool', 'player_games', 'derived', 'history', 'status', 'nba_days', 'scorecard', 'moves', 'season_games'];
 let RAW = {}, DATA = {}, DER = { teams: [], ev: {} }, HIST = { days: [], owned: {} };
 let EVM = new Map(), DM = new Map(), PINFO_M = new Map(), GAMES = new Set(), RISE = new Map(), SEASON_G = new Set();
 const PARAMS = {};
@@ -321,6 +321,25 @@ document.addEventListener('click', ev => { const b = ev.target.closest('[data-ju
 // long explanations fold away behind a link so the numbers come first
 document.querySelectorAll('.fx-page .fx-note').forEach(n => { if (n.textContent.length < 150 && n.id !== 'st-best-note') return; const d = txt('details', null, 'fx-how'); n.replaceWith(d); d.append(txt('summary', 'How this works'), n); });
 
+// ---------- scoreboard (every page) ----------
+const lighten = c => `color-mix(in srgb, ${c} 72%, white)`; // team colours need a lift on navy
+function drawScorebug() {
+  document.body.dataset.page = tab;
+  const host = $('#scorebug'), m = meta(), r = rows('week_board').find(x => x.team_id === MY());
+  host.hidden = !r; if (!r) return;
+  const o = rows('week_board').find(x => x.team_id === r.opp_id) || {}, cols = pairCols(r.team_id, r.opp_id).map(lighten);
+  const rec = id => (rows('standings').find(x => x.team_id === id) || {}).record || '';
+  const side = (cls, id, pts, other) => { const t = txt('span', null, 't ' + cls + (pts < other ? ' behind' : '')), n = txt('span', teamName(id), 'n'); n.append(txt('small', rec(id))); t.append(n, txt('span', f0(pts), 's')); return t; };
+  const mid = txt('span', null, 'mid'), odds = txt('span', null, 'odds'), bar = txt('span', null, 'bar'), cap = txt('span', null, 'cap');
+  odds.append(txt('span', pct(r.win) + ' to win'), txt('span', pct(1 - r.win)));
+  [r.win, 1 - r.win].forEach((v, i) => { const b = document.createElement('i'); b.style.cssText = `width:${100 * v}%;background:${cols[i]}`; bar.append(b); });
+  cap.append(txt('span', f0(r.proj_final)), txt('span', 'projected final, week ' + m.week), txt('span', f0(r.opp_proj_final)));
+  mid.append(odds, bar, cap);
+  host.replaceChildren(side('a', r.team_id, r.pts, r.opp_pts), mid, side('b', r.opp_id, r.opp_pts, r.pts));
+  host.setAttribute('aria-label', `Week ${m.week}: ${teamName(r.team_id)} ${r.pts}, ${teamName(r.opp_id)} ${r.opp_pts}. ${pct(r.win)} chance to win. Open this week's matchups.`);
+}
+$('#scorebug').addEventListener('click', () => { if (!meta()) return; delete PARAMS.match; showTab('week'); window.scrollTo({ top: 0 }); });
+
 // ---------- shared pieces ----------
 function irAlert(host) {
   host.replaceChildren();
@@ -338,18 +357,19 @@ function heroFor(host, tid) {
   const top = txt('div', null, 'fx-hero-top'), name = txt('div', null, 'fx-hero-name');
   name.append(txt('div', t.team, 'big'), txt('div', 'Manager: ' + t.manager, 'fx-note'));
   top.append(name);
-  if (r) {
+  if (r && tid !== MY()) { // your own score is already in the scoreboard above
     const score = txt('div', null, 'fx-hero-score'), lead = r.pts - r.opp_pts;
     score.append(txt('div', 'Week ' + meta().week + ' vs ' + r.opp, 'fx-note'), txt('div', f0(r.pts) + ' – ' + f0(r.opp_pts), 'big'),
       txt('div', lead > 0 ? 'Leading by ' + f0(lead) : lead < 0 ? 'Trailing by ' + f0(-lead) : 'Tied', lead > 0 ? 'ok' : lead < 0 ? 'bad' : 'muted'));
     top.append(score);
   }
-  const tiles = txt('div', null, 'tiles');
-  if (r) tiles.append(tile('Projected final (you–them)', txt('b', f0(r.proj_final) + '–' + f0(r.opp_proj_final))), tile('Win chance', txt('b', pct(r.win))),
-    tile('Starts left (you–them)', txt('b', r.starts_left + '–' + r.opp_starts_left)), tile('vs projection (wk)', txt('b', tp.vs_proj || '–', tone(tp.vs_proj))));
-  tiles.append(tile('Record', txt('b', st.record)), tile('Standing', txt('b', '#' + st.rank)), tile('Playoff odds', txt('b', pct(tp.playoff))), tile('Title odds', txt('b', pct(tp.title))),
-    tile('Power rank', txt('b', tp.power_rank ? '#' + tp.power_rank : '–')), tile('Adds used (wk)', txt('b', (tp.adds_used ?? 0) + ' / ' + addLimit())), tile('Season points', txt('b', f0(st.points_for))));
-  host.append(top, tiles);
+  host.append(top);
+  const group = (label, list) => { const g = txt('div', null, 'grp'), tiles = txt('div', null, 'tiles'); tiles.append(...list); g.append(txt('h3', label), tiles); host.append(g); };
+  if (r) group('This week', [tile('Projected final', txt('b', f0(r.proj_final) + '–' + f0(r.opp_proj_final))), tile('Win chance', txt('b', pct(r.win))),
+    tile('Starts left, them second', txt('b', r.starts_left + '–' + r.opp_starts_left)), tile('Against projection so far', txt('b', tp.vs_proj || '–', tone(tp.vs_proj))),
+    tile('Adds used', txt('b', (tp.adds_used ?? 0) + ' / ' + addLimit()))]);
+  group('Season', [tile('Record', txt('b', st.record)), tile('Standing', txt('b', '#' + st.rank)), tile('Playoff odds', txt('b', pct(tp.playoff))), tile('Title odds', txt('b', pct(tp.title))),
+    tile('Power rank', txt('b', tp.power_rank ? '#' + tp.power_rank : '–')), tile('Season points', txt('b', f0(st.points_for)))]);
 }
 
 // ---------- injured / out players: grouped at the bottom, collapsed by default (remembered) ----------
@@ -443,7 +463,7 @@ function playerCards(host, tid) {
     if (r.status !== 'Healthy') top.append(txt('span', r.status, 'badge ' + (r.status === 'OUT' ? 'out' : 'dtd')));
     card.append(top);
     const st = txt('div', null, 'stats'), stat = (label, el) => { const d = txt('div'); d.append(el, txt('span', label)); st.append(d); };
-    stat('Avg', txt('b', dash0(x.avg ?? r.avg))); stat('Med 5', txt('b', dash0(r1(r.med5)))); stat('+/−', txt('b', x.diff_avg || '–', tone(x.diff_avg || ''))); stat('This wk', txt('b', String(r.week_pts)));
+    stat('Avg', txt('b', (x.avg ?? r.avg) == null ? '–' : Number(x.avg ?? r.avg).toFixed(1))); stat('Med 5', txt('b', dash0(r1(r.med5)))); stat('+/−', txt('b', x.diff_avg || '–', tone(x.diff_avg || ''))); stat('This wk', txt('b', String(r.week_pts)));
     card.append(st, txt('div', r.next_games ? 'Next: ' + r.next_games.split(' · ').slice(0, 2).join(' · ') : 'No games in the next 7 days', 'foot'));
     host.append(card);
   });
@@ -514,9 +534,12 @@ function playerDetail(host, pid, width) {
     .forEach(([l, f]) => { const v = f === 'med5' ? r1(r[f]) : r[f]; sl.append(tile(l, txt('b', v == null || v === '' ? '—' : String(v), f === 'diff_avg' ? tone(v) : ''))); });
   host.append(sl);
   const wk = txt('div', null, 'fx-wkg'); host.append(wk); weekGames(wk, r);
-  host.append(txt('h4', 'Every game this season', 'fx-ct'));
+  // the pull keeps about ten recent games for everyone, and the whole season for drafted and tracked players
+  const seen = new Map(((RAW.season_games || {})[pid] || []).map(([day, fpts, min]) => [day, { player_id: pid, day, fpts, min }]));
+  rows('player_games').filter(g => g.player_id === pid && g.min > 0).forEach(g => seen.set(g.day, g));
+  const gs = [...seen.values()].sort((a, b) => a.day - b.day);
+  host.append(txt('h4', gs.length >= (r.games_played || 0) ? 'Every game this season' : 'Last ' + gs.length + ' games', 'fx-ct'));
   const box = txt('div', null, 'fx-chart'); host.append(box);
-  const gs = rows('player_games').filter(g => g.player_id === pid).sort((a, b) => a.day - b.day);
   if (!gs.length) { box.style.minHeight = '0'; box.append(txt('div', 'No games played yet this season.', 'fx-note')); return; }
   const proj = r.proj_avg, W = Math.max(280, width || box.clientWidth), H = 220, mg = { t: 22, r: 8, b: 28, l: 36 };
   const max = Math.max(d3.max(gs, g => g.fpts), proj || 0) * 1.1 || 1;
@@ -530,18 +553,18 @@ function playerDetail(host, pid, width) {
     .on('pointermove pointerdown', (ev, g) => { tip.replaceChildren(txt('div', dayLbl(g.day), 'd'), txt('div', 'Fantasy points: ' + g.fpts), txt('div', 'Minutes: ' + g.min)); if (proj != null) tip.append(txt('div', 'vs projection: ' + fmtDiff(g.fpts - proj))); placeTip(tip, box, ev); })
     .on('pointerleave', () => { tip.style.opacity = 0; });
   if (proj != null) {
-    if (gs.length <= 24) svg.append('g').selectAll('text').data(gs).join('text').attr('x', g => bx(g) + bw / 2).attr('y', g => y(g.fpts) - 6).attr('text-anchor', 'middle')
+    if (x.step() >= 28) svg.append('g').selectAll('text').data(gs).join('text').attr('x', g => bx(g) + bw / 2).attr('y', g => y(g.fpts) - 6).attr('text-anchor', 'middle')
       .attr('fill', g => (g.fpts >= proj ? 'var(--color-ok)' : 'var(--color-bad)')).style('font-size', '11px').text(g => fmtDiff(g.fpts - proj));
     svg.append('line').attr('x1', mg.l).attr('x2', W - mg.r).attr('y1', y(proj)).attr('y2', y(proj)).attr('stroke', 'var(--chart-ref)').attr('stroke-width', 1.5).attr('stroke-dasharray', '4 4').style('pointer-events', 'none');
   }
   const step = Math.ceil(gs.length / Math.max(1, Math.floor((W - mg.l) / 56)));
   svg.append('g').selectAll('text').data(gs.filter((g, i) => i % step === 0)).join('text').attr('x', g => x(g.day) + x.bandwidth() / 2).attr('y', H - 8).attr('text-anchor', 'middle').attr('fill', 'var(--color-fg-muted)').style('font-size', '11px').text(g => dayLbl(g.day));
-  host.append(txt('p', 'Blue bars beat his ESPN projection (dashed line), grey bars fell short; the label is the gap.', 'fx-note'));
+  host.append(txt('p', 'Blue bars beat his ESPN projection (dashed line), grey bars fell short' + (x.step() >= 28 ? '; the label is the gap.' : '. Tap a bar for its details.'), 'fx-note'));
 }
 // This week's games for one player, and whether he'd make his team's best lineup each day (a free agent is tested on my team).
 function weekGames(host, r) {
   host.replaceChildren();
-  const m = meta(), today = m.today_day, owner = r.team_id || m.my_team_id, ownerName = owner === m.my_team_id ? 'your' : (teamName(owner) || 'his team') + "'s";
+  const m = meta(), today = m.today_day, owner = r.team_id || m.my_team_id, ownerName = owner === m.my_team_id ? 'your' : (n => n + (/s$/.test(n) ? "'" : "'s"))(teamName(owner) || 'his team');
   const sched = new Map(rows('nba_schedule').filter(g => g.nba_team === r.nba_team).map(g => [g.day, g])), played = new Map(rows('player_games').filter(g => g.player_id === r.player_id).map(g => [g.day, g]));
   const mates = rows('players').filter(p => p.team_id === owner && p.player_id !== r.player_id && aw(p) > 0), me = { player_id: r.player_id, positions: r.positions, v: val(r) };
   const fits = d => bestLineup(mates.filter(p => plays(p.nba_team, d)).map(p => ({ player_id: p.player_id, positions: p.positions, v: val(p) })).concat([me])).some(p => p.player_id === r.player_id);
@@ -633,8 +656,9 @@ function matchPanel(host, mu, dayParam, opts = {}) {
   ids.forEach((tid, side) => {
     const w = wb(tid), box = txt('div', null, 'side'), h = txt('h4', null, 'fx-mdh'), sw = document.createElement('i'); sw.style.background = cols[side]; h.append(sw, names[side]); box.append(h);
     const tiles = txt('div', null, 'tiles');
-    tiles.append(tile('Score', txt('b', f0(w.pts ?? 0))), tile('Projected final', txt('b', f0(w.proj_final ?? 0))), tile('Win chance', txt('b', pct(w.win))), tile('Starts left', txt('b', String(w.starts_left ?? 0))));
-    const tpr = rows('team_power').find(r => r.team_id === tid); if (tpr) tiles.append(tile('vs projection (wk)', txt('b', tpr.vs_proj, tone(tpr.vs_proj))));
+    if (!opts.brief) tiles.append(tile('Score', txt('b', f0(w.pts ?? 0))), tile('Projected final', txt('b', f0(w.proj_final ?? 0))), tile('Win chance', txt('b', pct(w.win))));
+    tiles.append(tile('Starts left', txt('b', String(w.starts_left ?? 0))));
+    const tpr = rows('team_power').find(r => r.team_id === tid); if (tpr) tiles.append(tile('Against projection', txt('b', tpr.vs_proj, tone(tpr.vs_proj))));
     const best = rows('daily').filter(r => r.team_id === tid && r.points > 0 && r.day >= m.week_start_day && r.day <= m.week_end_day).sort((a, b) => b.points - a.points)[0];
     if (best) tiles.append(tile('Best day (' + dayLbl(best.day) + ')', txt('b', f0(best.points))));
     const top = rows('roster').filter(r => r.team_id === tid).sort((a, b) => b.week_pts - a.week_pts)[0];
@@ -644,7 +668,7 @@ function matchPanel(host, mu, dayParam, opts = {}) {
   host.append(sides);
   const wp = wb(ids[0]).win ?? 0.5, prob = txt('div', null, 'fx-wp'); prob.style.margin = '0 0 4px';
   const pa = document.createElement('i'), pb = document.createElement('i'); pa.style.cssText = `width:${wp * 100}%;background:${cols[0]}`; pb.style.cssText = `width:${(1 - wp) * 100}%;background:${cols[1]}`; prob.append(pa, pb);
-  host.append(prob, txt('p', names[0] + ' wins ' + pct(wp) + ' of the time, using the same projection as the projected finals.', 'fx-note'));
+  if (!opts.brief) host.append(prob, txt('p', names[0] + ' wins ' + pct(wp) + ' of the time, using the same projection as the projected finals.', 'fx-note'));
 
   const leg = txt('div', null, 'fx-legend');
   names.forEach((n, i) => { const s = txt('span', n); s.prepend(swatch(cols[i])); leg.append(s); });
@@ -746,7 +770,7 @@ const drawToday = makeToday({ d3, rows, meta, MY, txt, tile, makeTable, nameCell
   projDay: (tid, d) => lineupSum(rows('players').filter(p => p.team_id === tid && aw(p) > 0 && plays(p.nba_team, d)).map(p => ({ positions: p.positions, v: val(p) * aw(p) }))), limits: { get adds() { return addLimit(); }, roster: ROSTER_MAX, centers: CENTER_MAX } });
 
 // ---------- MY TEAM ----------
-function drawTodayPage() { irAlert($('#me-alert')); drawToday($('#me-today')); matchPanel($('#me-match'), rows('week_board').find(r => r.team_id === MY()), 'myday', { title: false }); }
+function drawTodayPage() { irAlert($('#me-alert')); drawToday($('#me-today')); matchPanel($('#me-match'), rows('week_board').find(r => r.team_id === MY()), 'myday', { title: false, brief: true }); }
 function drawMe() {
   const tid = MY();
   heroFor($('#me-hero'), tid);
@@ -1128,12 +1152,28 @@ document.addEventListener('keydown', ev => {
   const p = P(); if (p.myday != null || p.mday != null || p.tday != null || p.player != null) setParams({ myday: null, mday: null, tday: null, player: null });
 });
 
+// ---------- finishing touches on every table: matching decimals, thousands commas, rows you can open from the keyboard ----------
+function tidyTables() {
+  document.querySelectorAll('.fx-page:not([hidden]) table').forEach(t => {
+    const rs = [...(t.tBodies[0] || { rows: [] }).rows].filter(r => !r.classList.contains('fx-inline') && !r.classList.contains('fx-injtog')), n = t.tHead ? hdrRow(t).cells.length : 0;
+    for (let c = 0; c < n; c++) {
+      if (t.closest('#dr-straight')) break; // each row there has its own unit
+      const cells = rs.map(r => r.cells[c]).filter(x => x && x.classList.contains('num') && !x.children.length), dec = cells.some(x => /^[+−±-]?\d[\d,]*\.\d$/.test(x.textContent));
+      cells.forEach(x => { let s = x.textContent; if (dec && /^[+−±-]?\d[\d,]*$/.test(s)) s += '.0'; s = s.replace(/^([+−-]?)(\d{4,})(?=\.|$)/, (_, a, b) => a + f0(Number(b))); if (s !== x.textContent) x.textContent = s; });
+    }
+    if (t.classList.contains('fx-click') || t.id === 'rankings') rs.forEach(r => { if (r.dataset.pid || r.dataset.key || r.dataset.team) r.tabIndex = 0; });
+  });
+  document.querySelectorAll('.fx-page:not([hidden]) td.fx-tc > span').forEach(s => { s.title = s.textContent; });
+}
+document.addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('tr[tabindex]')) { ev.preventDefault(); ev.target.click(); } });
+
 // ---------- draw ----------
 function stamp() {
   const m = meta(); if (!m) return;
   const age = Math.round((Date.now() - new Date(m.pulled_at)) / 60000), el = $('#asof'); el.replaceChildren();
-  el.append('updated ' + m.pulled_label + ' (' + (age < 1 ? 'just now' : age < 60 ? age + ' min ago' : age < 1440 ? Math.round(age / 60) + ' h ago' : Math.round(age / 1440) + ' d ago') + ')');
-  if (age > 240) el.append(' · ', txt('span', 'Updates look stuck: the ESPN cookies may have expired', 'stale'));
+  el.append('Updated ' + m.pulled_label + ' (' + (age < 1 ? 'just now' : age < 60 ? age + ' min ago' : age < 1440 ? Math.round(age / 60) + ' h ago' : Math.round(age / 1440) + ' d ago') + ')');
+  if (age > 90 && Date.now() > tipOf(m.today_day) && rows('nba_schedule').some(g => g.day === m.today_day)) el.append(' ', txt('span', 'Scores may have changed since.', 'stale'));
+  else if (age > 900) el.append(' ', txt('span', 'Updates look stuck: the ESPN cookies may have expired.', 'stale'));
   $('#lgname').textContent = m.league;
 }
 function draw() {
@@ -1143,10 +1183,17 @@ function draw() {
   GBY = null;
   if (tab !== 'me' && tab !== 'teams') closeBig();
   ({ today: drawTodayPage, me: drawMe, week: drawWeek, stream: drawStream, trade: drawTrade, standings: () => { drawStandings(); drawTrends(); }, teams: drawTeams, players: drawPlayers, moves: drawMoves, advanced: drawAdv, draft: drawDraft, score: () => { drawStream(); drawScorecard(); } })[tab]();
-  applyRosterView(); applySorts(); reopenInline();
+  drawScorebug(); applyRosterView(); applySorts(); tidyTables(); reopenInline();
   window.scrollTo(0, scrollY);
 }
-function drawAdv() { drawAdvanced(); $('#adv-jump').replaceChildren(...[...document.querySelectorAll('#adv .fx-adv-h')].map((h, i) => { h.id = 'adv-h' + i; const b = txt('button', h.textContent); b.dataset.jump = h.id; return b; })); }
+// League stats has some 30 charts, so it shows one topic at a time (remembered while the page is open)
+function drawAdv() {
+  drawAdvanced();
+  const secs = [...document.querySelectorAll('#adv .fx-adv-sec')], jump = $('#adv-jump'), names = secs.map(s => $('.fx-adv-h', s).textContent), on = Math.max(0, names.indexOf(P().adv));
+  const show = i => { secs.forEach((s, k) => { s.hidden = k !== i; }); [...jump.children].forEach((b, k) => b.setAttribute('aria-pressed', String(k === i))); };
+  jump.replaceChildren(...names.map((n, i) => { const b = txt('button', n); b.type = 'button'; b.addEventListener('click', () => { if (INLINE) { closeInline(); INLINE = null; } PARAMS.adv = n; show(i); b.scrollIntoView({ block: 'nearest', inline: 'center' }); }); return b; }));
+  show(on);
+}
 async function start() {
   drawNav();
   TABS.forEach(id => { document.getElementById(id).hidden = id !== tab; });

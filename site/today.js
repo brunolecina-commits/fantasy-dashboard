@@ -80,7 +80,7 @@ export default function (env) {
       tile('Your best lineup, ' + when, txt('b', String(Math.round(total)))));
     if (opp && day <= m.week_end_day) tiles.append(tile(teamName(opp) + ', ' + when, txt('b', String(Math.round(projDay(opp, day))))));
     tiles.append(tile('Starts to fill', txt('b', best.length + ' / ' + SLOTS.length)), tile('Adds left this week', txt('b', String(left), left <= 1 ? 'down' : '')));
-    host.append(tiles);
+    // the tiles go under the advice: what to do is the point of this page
 
     // ---- who to start ----
     const grid = txt('div', null, 'fx-today'), a = txt('div'), b = txt('div'); grid.append(a, b); host.append(grid);
@@ -93,7 +93,7 @@ export default function (env) {
       if (gain < 0.05) line.append(txt('b', 'Your lineup is already set right.', 'up'));
       else line.append(txt('b', '+' + Math.round(gain) + ' points to gain. ', 'up'), 'Start ' + come.map(p => p.player).join(', ') + (sit.length ? ' and sit ' + sit.map(p => p.player).join(', ') : '') + '.');
       a.append(line);
-      const { table, tbody } = makeTable([['slot', 'Slot'], ['player', 'Player'], ['exp', 'Expected', 'num']].concat(gain >= 0.05 ? [['move', 'Change']] : [])); table.classList.add('fx-click', 'fx-lineup');
+      const { table, tbody } = makeTable([['slot', 'Slot'], ['player', 'Player'], ['exp', 'Expected', 'num']].concat(gain >= 0.05 ? [['move', 'Change']] : [])); table.classList.add('fx-click', 'fx-lineup', 'fx-today-lineup');
       seats.forEach((p, i) => { const tr = document.createElement('tr'); tr.append(txt('td', SLOTS[i], 'muted'));
         if (!p) return;
         const g = game(p); tr.dataset.pid = p.player_id;
@@ -108,12 +108,17 @@ export default function (env) {
     }
 
     // ---- injuries ----
-    b.append(txt('h3', 'Injury changes', 'fx-ct'));
+    b.append(txt('h3', 'Injury changes, last 3 days', 'fx-ct'));
     const irUsed = mine.filter(p => p.slot === 'IR').length, stash = mine.filter(p => p.slot !== 'IR' && p.status === 'OUT');
     stash.slice(0, Math.max(0, IR_SPOTS - irUsed)).forEach(p => b.append(txt('p', p.player + ' is out and you have an open IR spot. Move him there to free a roster spot.', 'fx-warn-line')));
     const own = new Map(rows('players').map(p => [p.player_id, p])), st = status() || { log: [], since: null };
     const log = st.log.filter(x => { const p = own.get(x.id); return p && (p.team_id === my || p.team_id === opp) && Date.now() - x.t < 3 * 864e5; }).sort((x, y) => (own.get(y.id).team_id === my) - (own.get(x.id).team_id === my) || y.t - x.t);
-    if (log.length) { const ul = txt('ul', null, 'fx-inj'); log.slice(0, 12).forEach(x => { const p = own.get(x.id), li = txt('li'); li.append(txt('b', p.player), ' ' + word(x.from) + ' → ', txt('span', word(x.to), bad(x.to) > bad(x.from) ? 'down' : 'up'), txt('span', ' · ' + (p.team_id === my ? 'yours' : teamName(p.team_id)) + ' · ' + new Date(x.t).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Toronto' }), 'muted')); ul.append(li); }); b.append(ul); }
+    // one line per player: where he started and where he is now, so three changes don't take three rows
+    const seen = new Map(); log.forEach(x => { const o = seen.get(x.id); if (!o) seen.set(x.id, { ...x }); else o.from = x.from; });
+    const list1 = [...seen.values()].filter(x => x.from !== x.to);
+    if (list1.length) [[my, 'Yours'], [opp, opp ? teamName(opp) : '']].forEach(([id, label]) => { const xs = list1.filter(x => own.get(x.id).team_id === id); if (!id || !xs.length) return;
+      const ul = txt('ul', null, 'fx-inj'); xs.forEach(x => { const li = txt('li'), l = txt('span'); l.append(txt('b', own.get(x.id).player), ' ' + word(x.from) + ' to ', txt('span', word(x.to), bad(x.to) > bad(x.from) ? 'down' : 'up')); li.append(l, txt('span', new Date(x.t).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Toronto' }), 'when')); ul.append(li); });
+      b.append(txt('h4', label, 'fx-inj-h'), ul); });
     else b.append(txt('p', 'No changes for you or ' + (opp ? teamName(opp) : 'your opponent') + (st.since && Date.now() - st.since < 3 * 864e5 ? ' since tracking began ' + dayLbl(Math.floor((st.since - Date.UTC(2026, 9, 19, 5)) / 864e5)) : ' in the last 3 days') + '.', 'fx-note'));
     [[my, 'Yours'], [opp, opp ? teamName(opp) : '']].forEach(([id, label]) => { if (!id) return;
       const hurt = rows('players').filter(p => p.team_id === id && bad(p.status)).sort((x, y) => val(y) - val(x)); const p = txt('p', null, 'fx-hurt'); p.append(txt('b', label + ' now: '), hurt.length ? hurt.map(x => x.player + ' (' + word(x.status) + ')').join(', ') : 'everyone healthy'); b.append(p); });
@@ -121,7 +126,7 @@ export default function (env) {
     // ---- add/drop ----
     const up = rising().slice(0, 4);
     if (up.length) { const p = txt('p', null, 'fx-hurt'); p.append(txt('b', 'Free agents with rising minutes: '), up.map(r => r.p.player + ' (' + Math.round(r.m3) + ' min' + (r.up == null ? '' : ', up ' + Math.round(r.up)) + ')').join(', ') + '. Full list under Moves, Pickups.'); b.append(p); }
-    const c = txt('div', null, 'fx-today-add'); host.append(c); c.append(txt('h3', 'Best add/drop right now', 'fx-ct'));
+    const c = txt('div', null, 'fx-today-add'); a.append(c); const strip = txt('div', null, 'fx-today-strip'); strip.append(tiles); host.append(strip); c.append(txt('h3', 'Best add and drop right now', 'fx-ct'));
     if (left <= 0) { c.append(txt('p', 'You have used all ' + limits.adds + ' adds this week. They reset Monday.', 'fx-note')); return; }
     const key = m.pulled_at + '|' + locked;
     if (cache.key !== key) { cache.key = key; const ctx = { mine, free: rows('player_pool').filter(p => !p.team_id && p.status !== 'OUT').sort((x, y) => val(y) - val(x)).slice(0, 80), plays, val, aw, bestSum: lineupSum, isC, from: locked ? m.today_day + 1 : m.today_day, weekEnd: m.week_end_day, canToday: !locked, today: m.today_day, rosterMax: limits.roster, centerMax: limits.centers }; cache.act = activate(ctx); cache.swaps = bestSwaps({ ...ctx, mine: cache.act.mine }); }

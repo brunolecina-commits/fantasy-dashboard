@@ -12,19 +12,18 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Claude FC">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#1c1b19" media="(prefers-color-scheme: dark)">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#f1f4f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#10151d" media="(prefers-color-scheme: dark)">
+<link rel="preload" href="fonts/barlow-cond-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css?v=__V__">
 </head>
 <body>
 <div class="fx">
   <header class="fx-head" id="top">
-    <h1>Claude FC league dashboard</h1>
-    <p class="fx-asof"><span id="lgname">FRC 1360 Fantasy Basketball 2027</span> · head-to-head points · <span id="asof">loading…</span></p>
+    <h1 id="lgname">FRC 1360 Fantasy Basketball 2027</h1>
+    <p class="fx-asof"><span id="asof">loading…</span></p>
   </header>
+  <button type="button" class="fx-sb" id="scorebug"><span class="wait">Loading this week's score…</span></button>
 
   <div class="fx-nav" id="nav">
     <nav class="fx-tabs" role="tablist" aria-label="Sections"></nav>
@@ -228,7 +227,7 @@
 
   <!-- ================= ADVANCED STATS ================= -->
   <section class="fx-page" id="advanced" hidden>
-    <p class="fx-intro">How the season has gone across the league: luck, scoring patterns, roster building and player form. Finished weeks only unless a chart says otherwise. Tap or hover any dot, bar or cell for details. Playoff odds are under League, Standings.</p>
+    <p class="fx-intro">How the season has gone across the league: luck, scoring patterns, roster building and player form. Finished weeks only unless a chart says otherwise. Tap or hover any dot, bar or cell for details. </p>
     <nav class="fx-jump" id="adv-jump" aria-label="On this page"></nav>
     <div id="adv"></div>
   </section>
